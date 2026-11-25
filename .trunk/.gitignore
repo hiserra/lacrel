@@ -1,0 +1,10 @@
+*
+!.gitignore
+!trunk.yaml
+!README.md
+!scripts/
+!scripts/**
+!tests/
+!tests/**
+!configs/
+!configs/**

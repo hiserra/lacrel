@@ -1,0 +1,70 @@
+"""The normalized local store that collect writes and package reads.
+
+<store>/events.jsonl        canonical event lines, sorted, unique event_id
+<store>/raw/<source>/*.json  scrubbed raw records named by raw_ref
+"""
+import os
+import tempfile
+from pathlib import Path
+
+from . import canonical
+from .errors import EvidenceError
+from .schema import Event
+
+
+class Store:
+    def __init__(self, root: Path):
+        self.root = Path(root)
+        self.events_path = self.root / "events.jsonl"
+
+    def lines(self) -> list[bytes]:
+        if not self.events_path.exists():
+            return []
+        return self.events_path.read_bytes().splitlines(keepends=True)
+
+    def events(self) -> list[tuple[Event, bytes]]:
+        """Every stored event with its exact line bytes, checked canonical."""
+        out = []
+        for n, line in enumerate(self.lines(), 1):
+            event = Event.from_line(line)
+            if canonical.event_line(event.model_dump()) != line:
+                raise EvidenceError(f"{self.events_path} line {n}: not canonical; store was edited")
+            out.append((event, line))
+        return out
+
+    def add(self, pairs: list[tuple[Event, dict]]) -> int:
+        """Add events and raw records. All-or-nothing; returns the count added."""
+        existing = {e.event_id: line for e, line in self.events()}
+        new_lines, new_raw = {}, {}
+        for event, raw in pairs:
+            line = canonical.event_line(event.model_dump())
+            raw_bytes = canonical.line(raw)
+            raw_path = self.root / event.raw_ref
+            seen = existing.get(event.event_id) or new_lines.get(event.event_id)
+            if seen is not None:
+                old_raw = new_raw.get(raw_path) or (raw_path.read_bytes() if raw_path.exists() else None)
+                if seen != line or old_raw != raw_bytes:
+                    raise EvidenceError(f"conflict: event {event.event_id} already stored with different content")
+                continue
+            new_lines[event.event_id] = line
+            new_raw[raw_path] = raw_bytes
+        if not new_lines:
+            return 0
+        for path, data in new_raw.items():
+            _atomic_write(path, data)
+        merged = [Event.from_line(line) for line in list(existing.values()) + list(new_lines.values())]
+        merged.sort(key=Event.sort_key)
+        _atomic_write(self.events_path, b"".join(canonical.event_line(e.model_dump()) for e in merged))
+        return len(new_lines)
+
+
+def _atomic_write(path: Path, data: bytes):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise

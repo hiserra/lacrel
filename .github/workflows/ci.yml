@@ -1,0 +1,83 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e '.[test]'
+      - run: python -m pytest -q
+
+  # Server-side copy of the local hooks (.trunk/README.md): lint, plus a
+  # secret scan over the full history, including secrets later removed.
+  checks:
+    runs-on: ubuntu-latest
+    env:
+      TRUNK_VERSION: 1.29.0
+      TRUNK_SHA256: 39b7bfdc8eda677e595b83172c5fc7bd2e7588f4c6926aa56ff3e26578e9b3e8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned Trunk CLI
+        run: |
+          curl -fsSLo trunk.tgz "https://trunk.io/releases/${TRUNK_VERSION}/trunk-${TRUNK_VERSION}-linux-x86_64.tar.gz"
+          echo "${TRUNK_SHA256}  trunk.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin" && tar -xzf trunk.tgz -C "$RUNNER_TEMP/bin" && rm trunk.tgz
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: trunk install --ci
+      - run: trunk check --all --no-fix --show-existing --ci
+      - name: Secret scan, full history
+        run: >-
+          env -u BETTERLEAKS_CONFIG -u BETTERLEAKS_CONFIG_TOML -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML
+          trunk exec -- betterleaks git . --log-opts="--full-history --diff-merges=first-parent HEAD"
+          --redact=100 --no-banner --ignore-gitleaks-allow --gitleaks-ignore-path=/dev/null
+
+  # Same policy as security-components' trajan-check: pinned binary, offline
+  # scan of the workflow files (no token, no API), HIGH/CRITICAL block. Trajan
+  # exits 0 even with findings, so the JSON summary decides.
+  trajan:
+    runs-on: ubuntu-latest
+    env:
+      TRAJAN_VERSION: 1.0.2
+      TRAJAN_SHA256: 3907c006770dfa02873c5f22b6c48384033400cb71dd0cea700082549f3212ac
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Trajan
+        run: |
+          curl -fsSLo trajan.tgz "https://github.com/praetorian-inc/trajan/releases/download/v${TRAJAN_VERSION}/trajan_${TRAJAN_VERSION}_linux_amd64.tar.gz"
+          echo "${TRAJAN_SHA256}  trajan.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin" && tar -xzf trajan.tgz -C "$RUNNER_TEMP/bin" trajan && rm trajan.tgz
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Scan workflows
+        run: |
+          report="$RUNNER_TEMP/trajan.json"
+          trajan github scan --path .github/workflows -o json > "$report"
+          # Fail closed: no analyzed workflow, a parse error, or a mismatched count is an error.
+          jq -e '(.summary.workflows | type == "number" and . >= 1)
+                 and .summary.errors == 0
+                 and .summary.findings == ((.findings // []) | length)' "$report" >/dev/null \
+            || { echo "trajan report is missing, invalid, or analyzed nothing" >&2; exit 1; }
+          # Evidence snippets are left out of the log.
+          jq -r '(.findings // [])[] | "\(.severity | ascii_upcase) \(.type) \(.workflow_file):\(.line // "?")"' "$report"
+          jq -e '[(.findings // [])[] | .severity | ascii_upcase | select(. == "HIGH" or . == "CRITICAL")] | length == 0' \
+            "$report" >/dev/null || { echo "trajan: HIGH or CRITICAL finding" >&2; exit 1; }

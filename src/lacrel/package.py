@@ -1,0 +1,75 @@
+"""package: seal a store into the SPEC on-disk package format."""
+import re
+import shutil
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+from . import chain, manifest, readme, trace
+from .errors import EvidenceError
+from .store import Store
+
+NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+
+
+def _check_args(name, date, data_class):
+    if not NAME.match(name):
+        raise EvidenceError(f"bad --name {name!r}: use lowercase letters, digits, and '-'")
+    try:
+        if not re.fullmatch(r"\d{8}", date):
+            raise ValueError
+        datetime.strptime(date, "%Y%m%d")
+    except ValueError:
+        raise EvidenceError(f"bad --date {date!r}: use YYYYMMDD") from None
+    if not data_class.strip() or "\n" in data_class:
+        raise EvidenceError("--data-class must be one non-empty line")
+
+
+def build(store: Path, *, name: str, out: Path, data_class: str, date: str,
+          mappings: Path | None = None, signer: tuple[str, str] | None = None) -> Path:
+    """Write the package under `out` and return its path. Unsigned; see sign.py."""
+    _check_args(name, date, data_class)
+    pairs = Store(store).events()
+    if not pairs:
+        raise EvidenceError(f"store {store} has no events")
+    pairs.sort(key=lambda p: p[0].sort_key())
+    events = [e for e, _ in pairs]
+    lines = [line for _, line in pairs]
+
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(dir=out, prefix=".staging-"))
+    try:
+        for e in events:
+            src = Path(store) / e.raw_ref
+            if not src.is_file():
+                raise EvidenceError(f"store is missing {e.raw_ref}")
+            dst = staging / e.raw_ref
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(src.read_bytes())
+        (staging / "events.jsonl").write_bytes(b"".join(lines))
+        entries, tip = chain.build(lines)
+        (staging / "chain.jsonl").write_bytes(b"".join(entries))
+        trace.write(staging, events, data_class)
+        has_mappings = False
+        if mappings is not None:
+            yamls = sorted(Path(mappings).glob("*.yaml"))
+            if not yamls:
+                raise EvidenceError(f"no *.yaml files in {mappings}")
+            (staging / "mappings").mkdir()
+            for y in yamls:
+                (staging / "mappings" / y.name).write_bytes(y.read_bytes())
+            has_mappings = True
+        (staging / "README.txt").write_bytes(readme.render(
+            name=name, date=date, tip=tip, data_class=data_class, events=events,
+            has_mappings=has_mappings, signer=signer))
+        manifest.write(staging, package=name, chain_tip=tip, event_count=len(events))
+
+        target = out / f"{name}-{date}-{tip[:8]}"
+        if target.exists():
+            raise EvidenceError(f"{target} already exists")
+        staging.rename(target)
+        return target
+    finally:
+        if staging.exists():
+            shutil.rmtree(staging)

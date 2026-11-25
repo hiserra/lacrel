@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling>=1.33"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lacrel"
+version = "0.1.0.dev0"
+description = "Seal AI agent run records into a dated, hash-chained, signed evidence package."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "Hiserra, LLC" }]
+dependencies = [
+  "click>=8.5.1,<9",
+  "pydantic>=2.14.4,<3",
+  "rfc8785>=0.1.4,<0.2",
+  "sigstore>=4.6,<5",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=9.2"]
+
+[project.scripts]
+lacrel = "lacrel.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lacrel"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
