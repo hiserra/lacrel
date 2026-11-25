@@ -1,0 +1,48 @@
+version: 0.1
+cli:
+  version: 1.29.0
+  # From https://trunk.io/releases/latest for 1.29.0; the launcher checks it.
+  sha256:
+    darwin_arm64: a3e55ccc8a55998b9944de8eb41b7fc0133988cbe36eec1fa5a14d4e8efc60fd
+    darwin_x86_64: 687877916fd208629bd18624bd205915956cd14b99ce1582c8d519c6b54a06b2
+    linux_arm64: f6a6678dbe392f2f11a27bd41a7fd6cf52b4b366c93b3ae0df16ca521ebffcf6
+    linux_x86_64: 39b7bfdc8eda677e595b83172c5fc7bd2e7588f4c6926aa56ff3e26578e9b3e8
+plugins:
+  sources:
+    - id: trunk
+      ref: 581fae83afe3b48e62faf1e35c89757d115efbb1
+      uri: https://github.com/trunk-io/plugins
+downloads:
+  - name: betterleaks
+    downloads:
+      - os:
+          linux: linux
+          macos: darwin
+        cpu:
+          x86_64: x64
+          arm_64: arm64
+        url: https://github.com/betterleaks/betterleaks/releases/download/v${version}/betterleaks_${version}_${os}_${cpu}.tar.gz
+tools:
+  definitions:
+    - name: betterleaks
+      download: betterleaks
+      shims: [betterleaks]
+      known_good_version: 1.10.1
+lint:
+  enabled:
+    - actionlint@1.7.12!
+    - markdownlint@0.50.1!
+    - ruff@0.17.6!
+    - shellcheck@0.11.0!
+    - betterleaks@1.10.1!
+  definitions:
+    - name: betterleaks
+      files: [ALL]
+      tools: [betterleaks]
+      commands:
+        - name: lint
+          run: /usr/bin/env -u BETTERLEAKS_CONFIG -u BETTERLEAKS_CONFIG_TOML -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML betterleaks dir ${target} --redact=100 --no-banner --exit-code=101 --report-format=sarif --report-path=${tmpfile}
+          output: sarif
+          read_output_from: tmp_file
+          success_codes: [0, 101]
+          sandbox_type: copy_targets

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# hiserra commit checks v1
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+if [[ ! -f .trunk/scripts/check-commit.sh ]]; then
+  echo 'Commit blocked: missing .trunk/scripts/check-commit.sh. Restore the setup files and run bash .trunk/scripts/bootstrap-checks.sh.' >&2
+  exit 1
+fi
+exec bash .trunk/scripts/check-commit.sh "$@"

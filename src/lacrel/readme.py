@@ -1,0 +1,74 @@
+"""README.txt: what the package is, its data class, and how to check it by hand."""
+from . import __version__
+
+TEMPLATE = """\
+LACREL EVIDENCE PACKAGE - {name}
+
+What this is
+AI-agent activity records ({events} events across {runs} runs, {first} to
+{last}), sealed so that any later change is detectable.
+Data class: {data_class}
+
+What is inside
+  events.jsonl   every recorded agent action, one JSON record per line
+  chain.jsonl    hash chain: each entry seals the entry before it
+  raw/           the scrubbed source records the events point to
+  manifest.json  SHA-256 of every file in this package
+{mappings_line}{signature_line}
+How to verify (no account, no license, standard tools)
+1. File hashes - from inside this folder run:
+   jq -r '.files | to_entries[] | "\\(.value.sha256)  \\(.key)"' manifest.json | sha256sum -c -
+   Every line must print OK. Then check nothing was added (bash or zsh;
+   must print nothing):
+   diff <(jq -r '.files | keys[]' manifest.json | sort) \\
+        <(find . -type f ! -name manifest.json ! -name signature.bundle | sed 's|^\\./||' | sort)
+2. Hash chain - H(0)=SHA256("agent-evidence-v0");
+   H(n)=SHA256(hex(H(n-1)) || line n of events.jsonl without its newline).
+   With Python 3 installed, from inside this folder paste these lines
+   into a shell (start at the left margin):
+python3 - <<'PY'
+import hashlib, json, sys
+prev = hashlib.sha256(b"agent-evidence-v0").hexdigest()
+events = open("events.jsonl", "rb").read().splitlines()
+chain = open("chain.jsonl", "rb").read().splitlines()
+if len(events) != len(chain):
+    sys.exit("CHAIN FAIL: event and chain counts differ")
+for i, line in enumerate(events, 1):
+    h = hashlib.sha256(prev.encode() + line).hexdigest()
+    entry = json.loads(chain[i - 1])
+    if entry["hash"] != h or entry["prev_hash"] != prev:
+        sys.exit(f"CHAIN FAIL at entry {{i}}")
+    prev = h
+print("CHAIN OK")
+PY
+3. Signature - {signature_step}
+
+Seal date: {date}
+Chain tip: {tip}
+Built by lacrel {version} (spec v1, 2026-11-18).
+"""
+
+
+def render(*, name, date, tip, data_class, events, has_mappings, signer):
+    runs = len({e.run_id for e in events})
+    if signer:
+        identity, issuer = signer
+        signature_line = "  signature.bundle  a sigstore signature over manifest.json\n"
+        signature_step = (
+            "with sigstore installed (pip install sigstore):\n"
+            "   sigstore verify identity --offline --bundle signature.bundle manifest.json \\\n"
+            f"     --cert-identity {identity} --cert-oidc-issuer {issuer}")
+    else:
+        signature_line = ""
+        signature_step = ("this package is unsigned. Steps 1 and 2 show it is\n"
+                          "   internally consistent, not who sealed it or when.")
+    mappings_line = ("  mappings/      the control mappings supplied at package time\n"
+                     if has_mappings else "")
+    return TEMPLATE.format(
+        name=name, events=len(events), runs=runs,
+        first=events[0].recorded_at if events else "-",
+        last=events[-1].recorded_at if events else "-",
+        data_class=data_class, mappings_line=mappings_line,
+        signature_line=signature_line, signature_step=signature_step,
+        date=f"{date[:4]}-{date[4:6]}-{date[6:]}", tip=tip, version=__version__,
+    ).encode("utf-8")

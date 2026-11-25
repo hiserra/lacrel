@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# hiserra push checks v2
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+if [[ ! -f .trunk/scripts/check-push.sh ]]; then
+  echo 'Push blocked: missing .trunk/scripts/check-push.sh. Restore setup files and run bash .trunk/scripts/bootstrap-checks.sh.' >&2
+  exit 1
+fi
+exec bash .trunk/scripts/check-push.sh "$@"
