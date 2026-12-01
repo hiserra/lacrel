@@ -31,7 +31,7 @@ def write(root: Path, events: list[Event], data_class: str) -> None:
             transcript.update((root / e.raw_ref).read_bytes())
         record = {
             "data_class": data_class,
-            "models": sorted({e.target for e in run}),
+            "models": sorted({e.target for e in run if e.target}),
             "recorded_at": run[-1].recorded_at,
             "run_id": run_id,
             "sources": sorted({e.source for e in run}),
