@@ -29,6 +29,9 @@ def build(store: Path, *, name: str, out: Path, data_class: str, date: str,
           mappings: Path | None = None, signer: tuple[str, str] | None = None) -> Path:
     """Write the package under `out` and return its path. Unsigned; see sign.py."""
     _check_args(name, date, data_class)
+    partition = Store(store).partition()
+    if partition is None:
+        raise EvidenceError(f"store {store} has no partition.json; run collect into it first")
     pairs = Store(store).events()
     if not pairs:
         raise EvidenceError(f"store {store} has no events")
@@ -62,7 +65,7 @@ def build(store: Path, *, name: str, out: Path, data_class: str, date: str,
             has_mappings = True
         (staging / "README.txt").write_bytes(readme.render(
             name=name, date=date, tip=tip, data_class=data_class, events=events,
-            has_mappings=has_mappings, signer=signer))
+            has_mappings=has_mappings, signer=signer, partition=partition))
         manifest.write(staging, package=name, chain_tip=tip, event_count=len(events))
 
         target = out / f"{name}-{date}-{tip[:8]}"

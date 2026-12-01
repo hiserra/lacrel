@@ -1,9 +1,11 @@
 LACREL EVIDENCE PACKAGE - longhorn-m1
 
 What this is
-AI-agent activity records (7 events across 3 runs, 2026-11-09T14:15:00Z to
-2026-11-12T13:33:00Z), sealed so that any later change is detectable.
+AI-agent activity records (3 events across 1 runs, 2026-11-25T22:43:14Z to
+2026-11-25T22:43:14Z), sealed so that any later change is detectable.
 Data class: fictional-demo
+Partition: tenant north
+Digest coverage: input digests: 0 of 3 events; output digests: 0 of 3
 
 What is inside
   events.jsonl   every recorded agent action, one JSON record per line
@@ -41,5 +43,5 @@ PY
    internally consistent, not who sealed it or when.
 
 Seal date: 2026-11-23
-Chain tip: 0d41c9aa5a38bb888de6f3bdb2d93196a9aeb1465537d3180e07a46063bb8b5e
+Chain tip: 8c41af02dddccc2c255330944825d7ed89f2ac85a9660082b12add807a4767d5
 Built by lacrel 0.1.0.dev0 (spec v1, 2026-11-18).
