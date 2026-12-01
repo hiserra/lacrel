@@ -26,8 +26,13 @@ KEEP_COLUMNS = (
 KEEP_ATTRS = frozenset({
     "gateway", "listener", "route", "endpoint", "protocol", "http.method", "http.path",
     "http.status", "reason", "error", "agw.ai.original_model", "agw.api_key.name",
+    # gen_ai.* by name, never by prefix: the OpenTelemetry GenAI conventions also
+    # define content keys (gen_ai.input.messages, gen_ai.output.messages, ...).
+    "gen_ai.operation.name", "gen_ai.provider.name", "gen_ai.request.model",
+    "gen_ai.response.model", "gen_ai.request.max_tokens", "gen_ai.usage.input_tokens",
+    "gen_ai.usage.output_tokens",
 })
-KEEP_ATTR_PREFIXES = ("gen_ai.", "lacrel.")
+KEEP_ATTR_PREFIXES = ("lacrel.",)
 # The strings that can carry caller text; identifiers are never rewritten.
 SCRUB_ATTRS = ("error", "lacrel.target", "lacrel.denial")
 
