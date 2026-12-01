@@ -79,15 +79,19 @@ with tempfile.TemporaryDirectory(prefix="hiserra-commit-") as tmp:
     commit(True)
     fixture.write_text("next clean change\n")
     run("git", "add", "fixture.txt", cwd=repo)
+    scanner = run("trunk", "exec", "--", "sh", "-c", "command -v betterleaks", cwd=repo).stdout.strip()
     fake_bin = root / "bin"
     fake_bin.mkdir()
-    for name in ("bash", "git", "mktemp", "mkdir", "tar", "cp", "rm"):
+    for name in ("bash", "git", "mktemp", "mkdir", "tar", "cp", "rm", "uname", "awk", "cut",
+                 "sha256sum" if shutil.which("sha256sum") else "shasum"):
         (fake_bin / name).symlink_to(shutil.which(name))
     env = {**BASE_ENV, "PATH": str(fake_bin)}
     commit(False, "Trunk is missing", env)
     fake_trunk = fake_bin / "trunk"
     for mode, message in (("exec", "Betterleaks"), ("check", "Lint/secret")):
-        fake_trunk.write_text(f'#!/bin/bash\nif [[ $1 == {mode} ]]; then exit 127; fi\nexit 0\n')
+        # Resolving the pinned scanner works; the named mode fails.
+        fake_trunk.write_text('#!/bin/bash\nif [[ $* == *"command -v betterleaks"* ]]; then '
+                              f'echo {scanner}; exit 0; fi\nif [[ $1 == {mode} ]]; then exit 127; fi\nexit 0\n')
         fake_trunk.chmod(0o755)
         commit(False, message, env)
     # Keep unrelated hooks untouched, including customized old pre-push hooks.

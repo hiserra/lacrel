@@ -4,6 +4,7 @@ fail() { echo "Push blocked: $* Run: bash .trunk/scripts/bootstrap-checks.sh" >&
 command -v trunk >/dev/null || fail 'Trunk is missing.'
 [[ -f .trunk/trunk.yaml ]] || fail 'Trunk configuration is missing.'
 unset BETTERLEAKS_CONFIG BETTERLEAKS_CONFIG_TOML GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML
+bash .trunk/scripts/verify-betterleaks.sh || fail 'Scanner checksum check failed.'
 while read -r _local_ref local_oid _remote_ref _remote_oid; do
   [[ $local_oid =~ ^0+$ ]] && continue
   [[ $local_oid =~ ^[0-9a-f]{40,64}$ ]] || fail 'Invalid push object ID.'

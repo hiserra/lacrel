@@ -1,6 +1,8 @@
 """Deterministic policy and concurrent-edit checks; tool work is stubbed here."""
+import hashlib
 import os
 from pathlib import Path
+import platform
 import shutil
 import subprocess
 import tempfile
@@ -27,8 +29,19 @@ class HookRegressions(unittest.TestCase):
         shutil.copytree(SOURCE / ".trunk/scripts", self.repo / ".trunk/scripts")
         self.policy = self.repo / ".trunk/trunk.yaml"
         self.policy.write_text("indexed policy\n")
+        # A stand-in scanner pinned by its hash; it records any run.
+        self.scanner = self.bin / "betterleaks"
+        self.scanner.write_text('#!/bin/sh\ntouch "$0.ran"\n')
+        self.scanner.chmod(0o755)
+        self.env["FAKE_BETTERLEAKS"] = str(self.scanner)
+        self.pin(hashlib.sha256(self.scanner.read_bytes()).hexdigest())
         self.run_cmd("git", "add", ".")
         self.tool("trunk", "exit 0\n")
+
+    def pin(self, digest):
+        system = {"Linux": "linux", "Darwin": "darwin"}[platform.system()]
+        cpu = {"x86_64": "x64", "amd64": "x64", "arm64": "arm64", "aarch64": "arm64"}[platform.machine().lower()]
+        (self.repo / ".trunk/betterleaks.sha256").write_text(f"{digest}  {system}_{cpu}\n")
 
     def run_cmd(self, *args):
         return subprocess.run(args, cwd=self.repo, env=self.env, text=True,
@@ -36,6 +49,9 @@ class HookRegressions(unittest.TestCase):
 
     def tool(self, name, body):
         path = self.bin / name
+        if name == "trunk":  # Every trunk stub can locate the stand-in scanner.
+            body = ('if [[ $* == *"command -v betterleaks"* ]]; then echo "$FAKE_BETTERLEAKS"; exit 0; fi\n'
+                    + body)
         path.write_text("#!/usr/bin/env bash\nset -eu\n" + body)
         path.chmod(0o755)
 
@@ -95,6 +111,28 @@ fi
         self.assertNotEqual(self.bootstrap().returncode, 0)
         self.assertEqual(hook.read_text(), "#!/bin/sh\nexit 42\n")
         self.assertFalse((self.repo / ".git/hooks/pre-commit").exists())
+
+    def test_tampered_scanner_blocks_commit_before_it_runs(self):
+        self.pin("0" * 64)
+        result = self.check()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checksum", result.stderr)
+        self.assertFalse(Path(f"{self.scanner}.ran").exists())
+
+    def test_tampered_scanner_blocks_push(self):
+        self.pin("0" * 64)
+        result = subprocess.run(["bash", ".trunk/scripts/check-push.sh"], cwd=self.repo,
+                                env=self.env, text=True, capture_output=True, input="")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checksum", result.stderr)
+
+    def test_tampered_scanner_stops_bootstrap_before_hooks(self):
+        self.pin("0" * 64)
+        result = self.bootstrap()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checksum", result.stderr)
+        self.assertFalse((self.repo / ".git/hooks/pre-commit").exists())
+        self.assertFalse(Path(f"{self.scanner}.ran").exists())
 
     def test_failed_copy_leaves_installed_hook_intact(self):
         hook = self.repo / ".git/hooks/pre-commit"

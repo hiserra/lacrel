@@ -2,6 +2,7 @@
 !.gitignore
 !trunk.yaml
 !README.md
+!betterleaks.sha256
 !scripts/
 !scripts/**
 !tests/

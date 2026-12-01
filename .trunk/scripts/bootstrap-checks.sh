@@ -29,6 +29,7 @@ for name in "${names[@]}"; do
 done
 command -v trunk >/dev/null || { echo 'Install the Trunk launcher: https://docs.trunk.io/code-quality/overview/getting-started/install' >&2; exit 1; }
 trunk install
+bash .trunk/scripts/verify-betterleaks.sh
 trunk exec betterleaks version
 for name in "${names[@]}"; do
   temporary=$(mktemp "$hooks_dir/${name}.install.XXXXXX")

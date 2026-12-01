@@ -43,6 +43,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin" && tar -xzf trunk.tgz -C "$RUNNER_TEMP/bin" && rm trunk.tgz
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: trunk install --ci
+      - name: Check the Betterleaks binary against the pinned checksum
+        run: bash .trunk/scripts/verify-betterleaks.sh
       - run: trunk check --all --no-fix --show-existing --ci
       - name: Secret scan, full history
         run: >-
