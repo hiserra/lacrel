@@ -7,7 +7,7 @@ from pathlib import Path
 import click
 
 from . import __version__
-from .collectors import litellm
+from .collectors import agentgateway
 from .errors import EvidenceError
 from .package import build
 from .scrub import Scrubber
@@ -38,18 +38,30 @@ def cli():
 
 
 @cli.command()
-@click.argument("log", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option("--source", type=click.Choice(["litellm"]), required=True)
+@click.option("--source", type=click.Choice(["agentgateway"]), required=True)
+@click.option("--db", type=click.Path(exists=True, dir_okay=False, path_type=Path), required=True,
+              help="agentgateway SQLite request log (opened read-only).")
 @click.option("--store", type=PathArg, required=True, help="Store directory (created if missing).")
+@click.option("--tenant", help="Collect only this tenant's calls (the key's tenant metadata).")
+@click.option("--untenanted", is_flag=True, help="Collect only calls with no tenant (gateway-level refusals).")
+@click.option("--allow-payload-rows", is_flag=True,
+              help="Accept rows whose bodies the gateway captured (has_payload = 1). Bodies are never read.")
 @click.option("--scrub-patterns", type=click.Path(exists=True, dir_okay=False, path_type=Path),
               help="Extra redaction regexes, one per line.")
-@click.option("--digest-only", is_flag=True, help="Keep only digests of prompts and responses.")
-def collect(log, source, store, scrub_patterns, digest_only):
-    """Normalize and scrub a source log into the store."""
+def collect(source, db, store, tenant, untenanted, allow_payload_rows, scrub_patterns):
+    """Normalize and scrub one tenant's calls from the gateway log into the store."""
+    if (tenant is not None) == untenanted:
+        raise click.UsageError("give exactly one of --tenant NAME or --untenanted")
+    if tenant is not None and (not tenant.strip() or not tenant.isprintable()):
+        raise click.UsageError("--tenant must be a non-empty name on one line")
     scrubber = Scrubber.default()
     if scrub_patterns:
         scrubber = scrubber.with_file(scrub_patterns)
-    added = Store(store).add(litellm.read_log(log, scrubber, digest_only), {"source": "litellm", "tenant": None})
+    pairs, payload_rows = agentgateway.read_db(db, scrubber, tenant, allow_payload_rows)
+    added = Store(store).add(pairs, {"source": source, "tenant": tenant})
+    if payload_rows:
+        click.echo(f"warning: {payload_rows} rows had request bodies captured by the gateway "
+                   "(has_payload = 1); lacrel did not read them", err=True)
     click.echo(f"{added} new events in {store}")
 
 
