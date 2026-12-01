@@ -49,6 +49,9 @@ class Store:
         claimed = self.partition()
         if claimed is not None and claimed != partition:
             raise EvidenceError(f"store {self.root} holds partition {claimed}, not {partition}")
+        if claimed is None and (self.events_path.exists() or (self.root / "raw").exists()):
+            raise EvidenceError(f"store {self.root} has data but no partition.json; "
+                                "it cannot be claimed for a partition")
         existing = {e.event_id: line for e, line in self.events()}
         new_lines, new_raw = {}, {}
         for event, raw in pairs:

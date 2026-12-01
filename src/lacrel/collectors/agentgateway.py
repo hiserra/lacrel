@@ -57,7 +57,17 @@ def parse_attributes(text: str) -> dict:
 
 
 def tenant_of(attrs: dict) -> str | None:
-    return attrs.get("lacrel.tenant") or None
+    """The row's tenant; None when lacrel.tenant is missing or empty.
+
+    Any other non-string or blank value is an error: such a row would match
+    no --tenant and not --untenanted, and would silently drop out of every store.
+    """
+    tenant = attrs.get("lacrel.tenant")
+    if tenant is None or tenant == "":
+        return None
+    if not isinstance(tenant, str) or not tenant.strip():
+        raise EvidenceError(f"lacrel.tenant must be a non-empty string, got {tenant!r}")
+    return tenant
 
 
 def _recorded_at(value) -> str:
@@ -93,8 +103,8 @@ def _normalize(row, attrs, scrubber):
         raise EvidenceError("row has no id")
     kept = {k: v for k, v in attrs.items() if k in KEEP_ATTRS or k.startswith(KEEP_ATTR_PREFIXES)}
     for k in SCRUB_ATTRS:
-        if isinstance(kept.get(k), str):
-            kept[k] = scrubber.text(kept[k])
+        if k in kept:
+            kept[k] = scrubber.walk(kept[k])
     raw = {c: row.get(c) for c in KEEP_COLUMNS} | {"attributes": kept}
     if isinstance(raw["error"], str):
         raw["error"] = scrubber.text(raw["error"])
@@ -156,9 +166,10 @@ def read_db(path: Path, scrubber: Scrubber, tenant: str | None,
         row = dict(zip((*KEEP_COLUMNS, "attributes_json"), values, strict=True))
         try:
             attrs = parse_attributes(row["attributes_json"])
+            row_tenant = tenant_of(attrs)
         except EvidenceError as exc:
             raise EvidenceError(f"row {row['id']}: {exc}") from exc
-        if tenant_of(attrs) != tenant:
+        if row_tenant != tenant:
             continue
         if row["has_payload"]:
             if not allow_payload_rows:

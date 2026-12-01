@@ -59,3 +59,13 @@ def test_conflicting_duplicate_rejected_and_store_untouched(tmp_path):
     with pytest.raises(EvidenceError, match="conflict"):
         store.add(pairs(tmp_path, "north", rows, name="edited.db"), NORTH)
     assert snapshot(tmp_path / "s") == before
+
+
+def test_unlabelled_store_with_events_is_not_claimed(tmp_path):
+    store = Store(tmp_path / "s")
+    store.add(pairs(tmp_path, "south"), SOUTH)
+    (tmp_path / "s" / "partition.json").unlink()
+    before = snapshot(tmp_path / "s")
+    with pytest.raises(EvidenceError, match="partition"):
+        store.add(pairs(tmp_path, "north", name="b.db"), NORTH)
+    assert snapshot(tmp_path / "s") == before
