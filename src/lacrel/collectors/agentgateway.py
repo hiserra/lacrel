@@ -5,8 +5,10 @@ Raw records keep an allowlist of columns and attributes; everything else is
 dropped, so new upstream fields never leak into a package by default.
 """
 import json
+import sqlite3
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 from ..errors import EvidenceError
 from ..schema import Event
@@ -120,3 +122,49 @@ def _normalize(row, attrs, scrubber):
         "raw_ref": f"raw/agentgateway/{eid}.json",
     })
     return event, raw
+
+
+def read_db(path: Path, scrubber: Scrubber, tenant: str | None,
+            allow_payload_rows: bool = False) -> tuple[list[tuple[Event, dict]], int]:
+    """Events for one partition (tenant None = untenanted), ordered by row id,
+    and how many of the kept rows had a body captured (has_payload = 1).
+
+    Opens the database read-only and never reads request_log_payloads.
+    Nothing is written here.
+    """
+    path = Path(path)
+    # as_uri() percent-encodes '?', '#' and spaces, so the path is never read as URI options.
+    uri = path.resolve().as_uri() + "?mode=ro"
+    try:
+        conn = sqlite3.connect(uri, uri=True)
+        try:
+            have = {r[1] for r in conn.execute("PRAGMA table_info(request_logs)")}
+            if not have:
+                raise EvidenceError(f"{path} has no request_logs table")
+            missing = [c for c in (*KEEP_COLUMNS, "attributes_json") if c not in have]
+            if missing:
+                raise EvidenceError(f"{path}: request_logs has no column {', '.join(missing)}")
+            cols = ", ".join(f'"{c}"' for c in (*KEEP_COLUMNS, "attributes_json"))
+            rows = conn.execute(f"SELECT {cols} FROM request_logs ORDER BY id").fetchall()  # noqa: S608
+        finally:
+            conn.close()
+    except sqlite3.Error as exc:
+        raise EvidenceError(f"cannot read {path}: {exc}") from exc
+
+    pairs, payload_rows = [], 0
+    for values in rows:
+        row = dict(zip((*KEEP_COLUMNS, "attributes_json"), values, strict=True))
+        try:
+            attrs = parse_attributes(row["attributes_json"])
+        except EvidenceError as exc:
+            raise EvidenceError(f"row {row['id']}: {exc}") from exc
+        if tenant_of(attrs) != tenant:
+            continue
+        if row["has_payload"]:
+            if not allow_payload_rows:
+                raise EvidenceError(
+                    f"row {row['id']}: has_payload = 1 (the gateway is storing request bodies); "
+                    "rerun with --allow-payload-rows if that is intended")
+            payload_rows += 1
+        pairs.append(normalize(row, attrs, scrubber))
+    return pairs, payload_rows
