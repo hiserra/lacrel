@@ -23,5 +23,7 @@ python3 -m venv .venv
 .venv/bin/pytest
 ```
 
-`scripts/make_litellm_fixture.py` regenerates the LiteLLM fixture. It needs
-`litellm` in a separate venv; litellm is not a dependency of this package.
+`tests/fixtures/agentgateway/request_logs.jsonl` holds six `request_logs` rows
+captured from a live agentgateway v1.7.0 run with fictional keys and tenants.
+`schema.sql` beside it is that version's table definition; the tests build a
+throwaway SQLite database from both, so no binary database is committed.
