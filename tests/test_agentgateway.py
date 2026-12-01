@@ -217,3 +217,18 @@ def test_bad_attributes_names_row(tmp_path):
     rows[2] = ROWS[2] | {"attributes_json": "[1]"}
     with pytest.raises(EvidenceError, match=ROWS[2]["id"]):
         read(make_db(tmp_path / "log.db", rows), "south")
+
+
+@pytest.mark.parametrize("bad", [5, True, ["north"], "  "])
+def test_non_string_tenant_is_an_error(tmp_path, bad):
+    rows = list(ROWS)
+    rows[1] = edited(1, attrs={"lacrel.tenant": bad})
+    db = make_db(tmp_path / "log.db", rows)
+    for tenant in ("north", "south", None):
+        with pytest.raises(EvidenceError, match=ROWS[1]["id"]):
+            read(db, tenant)
+
+
+def test_structured_error_attribute_is_scrubbed():
+    _, raw = norm(edited(0, attrs={"error": {"message": "contact a.b@example.org"}}))
+    assert raw["attributes"]["error"] == {"message": "contact [REDACTED:email]"}
