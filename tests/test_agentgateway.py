@@ -9,6 +9,7 @@ import pytest
 from lacrel.collectors import agentgateway as agw
 from lacrel.errors import EvidenceError
 from lacrel.scrub import Scrubber
+from gateway_db import make_db
 
 FIXTURE = Path(__file__).parent / "fixtures" / "agentgateway" / "request_logs.jsonl"
 ROWS = [json.loads(line) for line in FIXTURE.read_text(encoding="utf-8").splitlines()]
@@ -123,3 +124,96 @@ def test_scrubs_error_and_lacrel_text():
     assert raw["attributes"]["lacrel.target"] == "[REDACTED:email]"
     event, raw = norm(edited(0, attrs={"lacrel.denial": "x@y.com"}))
     assert event.policy_ref == "agentgateway:DirectResponse:[REDACTED:email]"
+
+
+# ---------------------------------------------------------------- read_db
+
+def read(db, tenant, **kw):
+    return agw.read_db(db, Scrubber.default(), tenant, **kw)
+
+
+def ids(pairs):
+    return {e.event_id for e, _ in pairs}
+
+
+def test_partitions_cover_every_row_once(tmp_path):
+    db = make_db(tmp_path / "log.db")
+    (north, _), (south, _), (anon, _) = read(db, "north"), read(db, "south"), read(db, None)
+    assert (len(north), len(south), len(anon)) == (3, 2, 1)
+    assert len(ids(north) | ids(south) | ids(anon)) == 6
+
+
+def test_north_keeps_its_cross_tenant_deny(tmp_path):
+    north, _ = read(make_db(tmp_path / "log.db"), "north")
+    assert agw.event_id(ROWS[0]["id"]) in ids(north)
+    assert any(e.target == "south-model" and e.verdict == "deny" for e, _ in north)
+
+
+def test_empty_tenant_is_untenanted(tmp_path):
+    rows = list(ROWS)
+    rows[1] = edited(1, attrs={"lacrel.tenant": ""})
+    db = make_db(tmp_path / "log.db", rows)
+    assert agw.event_id(ROWS[1]["id"]) in ids(read(db, None)[0])
+    assert agw.event_id(ROWS[1]["id"]) not in ids(read(db, "north")[0])
+
+
+def test_payload_row_rejected_by_default(tmp_path):
+    rows = list(ROWS)
+    rows[1] = edited(1, has_payload=1)
+    db = make_db(tmp_path / "log.db", rows)
+    with pytest.raises(EvidenceError, match="has_payload"):
+        read(db, "north")
+    assert len(read(db, "south")[0]) == 2
+
+
+def test_payload_row_allowed_gives_same_events(tmp_path):
+    rows = list(ROWS)
+    rows[1] = ROWS[1] | {"has_payload": 1}
+    pairs, count = read(make_db(tmp_path / "a.db", rows), "north", allow_payload_rows=True)
+    plain, none = read(make_db(tmp_path / "b.db"), "north")
+    assert (count, none) == (1, 0)
+    assert [e for e, _ in pairs] == [e for e, _ in plain]
+    assert [r["has_payload"] for _, r in pairs] == [0, 1, 0]
+
+
+def test_payload_table_is_never_read(tmp_path):
+    rows = list(ROWS)
+    rows[1] = ROWS[1] | {"has_payload": 1}
+    db = make_db(tmp_path / "log.db", rows, payloads={ROWS[1]["id"]: "SENTINEL-PAYLOAD-7f3a"})
+    pairs, _ = read(db, "north", allow_payload_rows=True)
+    assert "SENTINEL-PAYLOAD-7f3a" not in repr(pairs)
+
+
+def test_db_is_opened_read_only(tmp_path):
+    db = make_db(tmp_path / "log.db")
+    before = (db.read_bytes(), db.stat().st_mtime_ns)
+    read(db, "north")
+    assert (db.read_bytes(), db.stat().st_mtime_ns) == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["log.db"]
+
+
+def test_path_with_uri_characters(tmp_path):
+    db = make_db(tmp_path / "a ?#b" / "log.db")
+    assert len(read(db, "north")[0]) == 3
+
+
+def test_missing_table_and_missing_column(tmp_path):
+    import sqlite3
+    empty = tmp_path / "empty.db"
+    sqlite3.connect(empty).close()
+    with pytest.raises(EvidenceError, match="request_logs"):
+        read(empty, "north")
+    old = tmp_path / "old.db"
+    conn = sqlite3.connect(old)
+    conn.execute("CREATE TABLE request_logs (id TEXT, attributes_json TEXT)")
+    conn.commit()
+    conn.close()
+    with pytest.raises(EvidenceError, match="has_payload"):
+        read(old, "north")
+
+
+def test_bad_attributes_names_row(tmp_path):
+    rows = list(ROWS)
+    rows[2] = ROWS[2] | {"attributes_json": "[1]"}
+    with pytest.raises(EvidenceError, match=ROWS[2]["id"]):
+        read(make_db(tmp_path / "log.db", rows), "south")
