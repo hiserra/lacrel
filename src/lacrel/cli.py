@@ -49,7 +49,7 @@ def collect(log, source, store, scrub_patterns, digest_only):
     scrubber = Scrubber.default()
     if scrub_patterns:
         scrubber = scrubber.with_file(scrub_patterns)
-    added = Store(store).add(litellm.read_log(log, scrubber, digest_only))
+    added = Store(store).add(litellm.read_log(log, scrubber, digest_only), {"source": "litellm", "tenant": None})
     click.echo(f"{added} new events in {store}")
 
 

@@ -22,7 +22,7 @@ GOLDEN_NAME = "longhorn-m1-20261123"
 
 def collect(store_dir, log=FIXTURE, **kw):
     pairs = litellm.read_log(log, Scrubber.default(), **kw)
-    return Store(store_dir).add(pairs)
+    return Store(store_dir).add(pairs, {"source": "litellm", "tenant": None})
 
 
 def make_package(tmp_path, sub="a"):
