@@ -232,3 +232,13 @@ def test_non_string_tenant_is_an_error(tmp_path, bad):
 def test_structured_error_attribute_is_scrubbed():
     _, raw = norm(edited(0, attrs={"error": {"message": "contact a.b@example.org"}}))
     assert raw["attributes"]["error"] == {"message": "contact [REDACTED:email]"}
+
+
+def test_gen_ai_content_attributes_are_dropped():
+    content = {"gen_ai.input.messages": "patient SSN 123-45-6789",
+               "gen_ai.output.messages": "reply", "gen_ai.system_instructions": "sys",
+               "gen_ai.prompt": "p", "gen_ai.completion": "c"}
+    _, raw = norm(edited(1, attrs=content))
+    assert not set(content) & set(raw["attributes"])
+    assert raw["attributes"]["gen_ai.usage.input_tokens"] == 100
+    assert raw["attributes"]["gen_ai.request.model"] == "north-model"
