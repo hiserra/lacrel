@@ -44,4 +44,4 @@ PY
 
 Seal date: 2026-11-23
 Chain tip: 8c41af02dddccc2c255330944825d7ed89f2ac85a9660082b12add807a4767d5
-Built by lacrel 0.1.0.dev0 (spec v1, 2026-11-18).
+Built by lacrel 0.0.0+golden (spec v1, 2026-11-18).

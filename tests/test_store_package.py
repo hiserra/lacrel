@@ -18,6 +18,15 @@ from helpers import manifest_problems, replay
 GOLDEN = Path(__file__).parent / "golden"
 ARGS = dict(name="longhorn-m1", data_class="fictional-demo", date="20261123")
 PARTITIONS = {"north": "north", "south": "south", "untenanted": None}
+# Packages name the lacrel version that built them. Pin it here so a release
+# (a version bump) does not change the golden bytes; only a format change may.
+GOLDEN_VERSION = "0.0.0+golden"
+
+
+@pytest.fixture(autouse=True)
+def pin_tool_version(monkeypatch):
+    monkeypatch.setattr("lacrel.manifest.__version__", GOLDEN_VERSION)
+    monkeypatch.setattr("lacrel.readme.__version__", GOLDEN_VERSION)
 
 
 def collect(store_dir, tenant="north"):
@@ -154,3 +163,10 @@ def test_golden(tmp_path, label):
     assert tree(pkg) == tree(golden)
     for rel in tree(golden):
         assert (pkg / rel).read_bytes() == (golden / rel).read_bytes(), rel
+
+
+def test_package_names_the_tool_version(tmp_path):
+    pkg = make_package(tmp_path)
+    m = json.loads((pkg / "manifest.json").read_bytes())
+    assert m["generated_by"] == f"lacrel {GOLDEN_VERSION}"
+    assert f"Built by lacrel {GOLDEN_VERSION} " in (pkg / "README.txt").read_text(encoding="utf-8")
