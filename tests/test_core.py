@@ -91,3 +91,10 @@ def test_trace_models_skip_empty_targets(tmp_path):
     trace.write(tmp_path, [e1, e2], "fictional-demo")
     record = json.loads((tmp_path / "raw/trace/r.json").read_bytes())
     assert record["models"] == ["north-model"]
+
+
+def test_installed_version_is_the_package_version():
+    from importlib.metadata import version
+
+    import lacrel
+    assert version("lacrel") == lacrel.__version__

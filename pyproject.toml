@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lacrel"
-version = "0.1.0.dev0"
+dynamic = ["version"]
 description = "Seal AI agent run records into a dated, hash-chained, signed evidence package."
 readme = "README.md"
 license = "Apache-2.0"
@@ -23,6 +23,9 @@ test = ["pytest>=9.2"]
 
 [project.scripts]
 lacrel = "lacrel.cli:main"
+
+[tool.hatch.version]
+path = "src/lacrel/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/lacrel"]
