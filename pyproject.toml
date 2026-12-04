@@ -32,3 +32,17 @@ packages = ["src/lacrel"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# An explicit list, so a build from a working folder never picks up local
+# files (.trunk/logs, coverage data) that only .trunk/.gitignore hides.
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/tests",
+  "/examples",
+  "/README.md",
+  "/CHANGELOG.md",
+  "/CONTRIBUTING.md",
+  "/SECURITY.md",
+  "/LICENSE",
+]

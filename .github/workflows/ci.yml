@@ -24,6 +24,26 @@ jobs:
       - run: python -m pip install -e '.[test]'
       - run: python -m pytest -q
 
+  # Build the sdist and wheel the release workflow will publish, so a
+  # packaging problem shows up on the pull request, not on release day.
+  # The suite then runs against the installed wheel, not the checkout.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build==1.6.1 twine==7.0.0
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Test the built wheel
+        run: |
+          python -m pip install dist/*.whl pytest
+          cd tests && python -m pytest -q -p no:cacheprovider --rootdir . --import-mode=importlib .
+
   # Server-side copy of the local hooks (.trunk/README.md): lint, plus a
   # secret scan over the full history, including secrets later removed.
   checks:
