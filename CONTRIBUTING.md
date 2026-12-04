@@ -27,3 +27,19 @@ python3 -m venv .venv
 captured from a live agentgateway v1.7.0 run with fictional keys and tenants.
 `schema.sql` beside it is that version's table definition; the tests build a
 throwaway SQLite database from both, so no binary database is committed.
+
+## Releases
+
+Releases are built and published only by the GitHub Actions release workflow,
+from a pushed `v*` tag, through PyPI trusted publishing. Never build or upload
+a release from a working folder.
+
+1. Set the version in `src/lacrel/__init__.py` (the only place it lives).
+2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version.
+3. Tag `v<version>` on `main` and push the tag.
+
+The golden tests pin the tool version, so a version bump alone never changes
+`tests/golden/`.
+
+lacrel is a command-line tool, not a library: its Python modules are not a
+public API, so the package ships no `py.typed` marker.
