@@ -22,7 +22,7 @@ class Scrubber:
 
     def with_file(self, path: Path) -> "Scrubber":
         """Add one regex per line; blank lines and '#' comments are skipped."""
-        extra = []
+        extra: list[tuple[str, re.Pattern[str]]] = []
         for line in Path(path).read_text(encoding="utf-8").splitlines():
             if line.strip() and not line.lstrip().startswith("#"):
                 try:
