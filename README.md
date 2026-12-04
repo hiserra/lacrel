@@ -19,7 +19,7 @@ Python 3.12 or later.
 ## Use
 
 1. Set up the gateway. Merge
-   [`examples/agentgateway/lacrel-logging.yaml`](examples/agentgateway/lacrel-logging.yaml)
+   [`examples/agentgateway/lacrel-logging.yaml`](https://github.com/hiserra/lacrel/blob/main/examples/agentgateway/lacrel-logging.yaml)
    into your agentgateway config. It writes the request log to SQLite with
    metadata only (no prompts or completions) and adds the `lacrel.*` fields.
    Give every API key `name` and `tenant` metadata.

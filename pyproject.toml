@@ -11,12 +11,32 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "Hiserra, LLC" }]
+keywords = ["ai-agents", "audit", "evidence", "compliance", "sigstore", "hash-chain"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+  "Topic :: System :: Logging",
+]
 dependencies = [
   "click>=8.5.1,<9",
   "pydantic>=2.14.4,<3",
   "rfc8785>=0.1.4,<0.2",
   "sigstore>=4.6,<5",
 ]
+
+[project.urls]
+Source = "https://github.com/hiserra/lacrel"
+Issues = "https://github.com/hiserra/lacrel/issues"
+Changelog = "https://github.com/hiserra/lacrel/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = ["pytest>=9.2"]
