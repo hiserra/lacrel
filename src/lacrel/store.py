@@ -53,7 +53,8 @@ class Store:
             raise EvidenceError(f"store {self.root} has data but no partition.json; "
                                 "it cannot be claimed for a partition")
         existing = {e.event_id: line for e, line in self.events()}
-        new_lines, new_raw = {}, {}
+        new_lines: dict[str, bytes] = {}
+        new_raw: dict[Path, bytes] = {}
         for event, raw in pairs:
             line = canonical.event_line(event.model_dump())
             raw_bytes = canonical.line(raw)
