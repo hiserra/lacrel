@@ -1,7 +1,7 @@
 name: release
 
-# Builds and tests the package on every pull request and push to main, and
-# publishes it to PyPI when a v* tag is pushed (CONTRIBUTING.md, Releases).
+# Builds and tests the package on every pull request and push to main. On a
+# v* tag it publishes to TestPyPI, then to PyPI (CONTRIBUTING.md, Releases).
 # The same build job serves both, so the build that publishes is the build
 # every pull request already ran. PyPI trusts this file by name: its trusted
 # publisher names hiserra/lacrel, release.yml and the environment pypi.
@@ -54,12 +54,40 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Tags only. The protected environment pypi holds the release until its
-  # rules pass (for example a required reviewer). The publish action makes
-  # PEP 740 sigstore attestations under this workflow's identity by default.
-  publish:
+  # Tags only. A full rehearsal of the PyPI upload (trusted publisher,
+  # attestations) on TestPyPI; if it fails, publish never starts. TestPyPI's
+  # trusted publisher names hiserra/lacrel, release.yml and the environment
+  # testpypi. skip-existing lets a re-run reach PyPI when this version is
+  # already on TestPyPI from an earlier attempt.
+  publish-testpypi:
     if: startsWith(github.ref, 'refs/tags/')
     needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/lacrel/
+    permissions:
+      id-token: write
+    concurrency:
+      group: testpypi-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  # Tags only, after TestPyPI. The protected environment pypi holds the
+  # release until its rules pass (a required reviewer, v* tags only). The
+  # publish action makes PEP 740 sigstore attestations under this workflow's
+  # identity by default.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build, publish-testpypi]
     runs-on: ubuntu-latest
     environment:
       name: pypi

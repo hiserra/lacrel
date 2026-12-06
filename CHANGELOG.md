@@ -14,5 +14,6 @@ package (the golden fixtures) is a format change.
   `--untenanted`), and keeps metadata only.
 - `lacrel package`: seals a store into a dated, hash-chained package with a
   manifest, a README for reviewers and an optional sigstore signature.
-- Release workflow: a pushed `v*` tag builds, tests and publishes the
-  package to PyPI through trusted publishing, with PEP 740 attestations.
+- Release workflow: every pull request builds and tests the package; a
+  pushed `v*` tag on `main` publishes it to TestPyPI, then to PyPI, through
+  trusted publishing with PEP 740 attestations.
