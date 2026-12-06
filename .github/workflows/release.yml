@@ -1,44 +1,47 @@
 name: release
 
-# Publishes lacrel to PyPI when a v* tag is pushed (CONTRIBUTING.md, Releases).
-# PyPI trusts this file by name: its trusted publisher names hiserra/lacrel,
-# release.yml and the environment pypi. Renaming any of them breaks publishing.
+# Builds and tests the package on every pull request and push to main, and
+# publishes it to PyPI when a v* tag is pushed (CONTRIBUTING.md, Releases).
+# The same build job serves both, so the build that publishes is the build
+# every pull request already ran. PyPI trusts this file by name: its trusted
+# publisher names hiserra/lacrel, release.yml and the environment pypi.
+# Renaming any of them breaks publishing.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  pull_request:
 
 permissions:
   contents: read
 
-# Never run two releases at once, and never cancel one halfway.
-concurrency:
-  group: release
-  cancel-in-progress: false
-
 jobs:
-  # Build and test with no publishing rights: only the publish job below can
-  # ask PyPI for an upload token.
+  # No publishing rights here: only the publish job below can ask PyPI for an
+  # upload token. Required check on main.
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          fetch-depth: 0  # the tag check below needs origin/main
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
-      - name: Tag must equal the package version
+      # main only takes changes that passed every required check; a tag
+      # anywhere else would publish code that skipped them.
+      - name: Tag must be on main
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
-          version=$(python3 -c 'import ast, sys
-          tree = ast.parse(open("src/lacrel/__init__.py", encoding="utf-8").read())
-          print(next(n.value.value for n in tree.body if isinstance(n, ast.Assign)
-                     and n.targets[0].id == "__version__"))')
-          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
-            echo "tag ${GITHUB_REF_NAME} does not match package version ${version}" >&2
-            exit 1
-          fi
+          git merge-base --is-ancestor "${GITHUB_SHA}" origin/main \
+            || { echo "tag ${GITHUB_REF_NAME} is not on main" >&2; exit 1; }
       - run: python -m pip install build==1.6.1 twine==7.0.0
       - run: python -m build
+      - name: Tag must equal the built version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          test -f "dist/lacrel-${GITHUB_REF_NAME#v}-py3-none-any.whl" \
+            || { echo "tag ${GITHUB_REF_NAME} does not match the built version:" >&2; ls dist >&2; exit 1; }
       - run: python -m twine check --strict dist/*
       - name: Test the built wheel
         run: |
@@ -51,10 +54,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The protected environment pypi holds the release until its rules pass
-  # (for example a required reviewer). The publish action makes PEP 740
-  # sigstore attestations under this workflow's identity by default.
+  # Tags only. The protected environment pypi holds the release until its
+  # rules pass (for example a required reviewer). The publish action makes
+  # PEP 740 sigstore attestations under this workflow's identity by default.
   publish:
+    if: startsWith(github.ref, 'refs/tags/')
     needs: build
     runs-on: ubuntu-latest
     environment:
@@ -62,6 +66,10 @@ jobs:
       url: https://pypi.org/project/lacrel/
     permissions:
       id-token: write
+    # Never two uploads at once, and never cancel one halfway.
+    concurrency:
+      group: pypi-publish
+      cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
