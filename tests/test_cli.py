@@ -130,3 +130,20 @@ def test_every_row_lands_in_exactly_one_store(tmp_path, db):
             assert raw["attributes"].get("lacrel.tenant") == tenant
     assert [len(seen[t]) for t in parts] == [3, 2, 1]
     assert len(set().union(*seen.values())) == len(FIXTURE_ROWS)
+
+
+def test_store_path_that_is_a_file_is_a_one_line_error(tmp_path, db):
+    (tmp_path / "afile").write_text("x")
+    r = collect(db, tmp_path / "afile", "--tenant", "north")
+    assert r.exit_code == 1
+    assert r.output.startswith("error: ") and r.output.count("\n") == 1
+
+
+def test_corrupt_partition_file_is_a_one_line_error(tmp_path, db):
+    (tmp_path / "s").mkdir()
+    (tmp_path / "s" / "partition.json").write_text("{not json")
+    for r in (collect(db, tmp_path / "s", "--tenant", "north"),
+              run("package", tmp_path / "s", "--name", "demo", "--out", tmp_path / "out",
+                  "--data-class", "fictional-demo", "--date", "20261123")):
+        assert r.exit_code == 1
+        assert r.output == f"error: {tmp_path / 's' / 'partition.json'} is not valid JSON\n"
