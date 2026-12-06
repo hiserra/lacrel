@@ -93,7 +93,9 @@ jobs:
       - name: Scan workflows
         run: |
           report="$RUNNER_TEMP/trajan.json"
-          trajan github scan --path .github/workflows -o json > "$report"
+          # --path must be the repo root: Trajan 1.0.2 finds no workflows when
+          # given .github/workflows itself (it reports 0 workflows analyzed).
+          trajan github scan --path . -o json > "$report"
           # Fail closed: no analyzed workflow, a parse error, or a mismatched count is an error.
           jq -e '(.summary.workflows | type == "number" and . >= 1)
                  and .summary.errors == 0
