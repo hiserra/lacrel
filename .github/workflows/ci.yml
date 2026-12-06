@@ -66,6 +66,11 @@ jobs:
       - name: Check the Betterleaks binary against the pinned checksum
         run: bash .trunk/scripts/verify-betterleaks.sh
       - run: trunk check --all --no-fix --show-existing --ci
+      # The hooks' own tests (.trunk/README.md, Verification): each builds
+      # throwaway repos and checks that real commits and pushes with a
+      # synthetic secret are blocked.
+      - name: Test the commit and push hooks
+        run: for t in .trunk/tests/test_*.py; do python3 "$t"; done
       - name: Secret scan, full history
         run: >-
           env -u BETTERLEAKS_CONFIG -u BETTERLEAKS_CONFIG_TOML -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML
