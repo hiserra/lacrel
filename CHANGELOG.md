@@ -7,6 +7,16 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+### Fixed
+
+- `collect` scrubs `lacrel.run_id` and `lacrel.request_id`, which come
+  from client headers, and keeps only the `lacrel.*` fields the example
+  gateway config adds. Before, caller text in them reached packages
+  unscrubbed.
+- `collect` refuses a store that another `collect` is writing, so two
+  runs can no longer drop each other's events or mix tenants in one
+  store. Not on Windows, which has no file lock for this.
+
 ## [0.1.0a1] - 2026-12-06
 
 First pre-release.

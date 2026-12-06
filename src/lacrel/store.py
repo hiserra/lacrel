@@ -6,8 +6,13 @@
 """
 import json
 import os
+import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
+
+if sys.platform != "win32":
+    import fcntl
 
 from . import canonical
 from .errors import EvidenceError
@@ -47,8 +52,13 @@ class Store:
         """Add events and raw records. All-or-nothing; returns the count added.
 
         `partition` ({"source": ..., "tenant": ...}) must match the store's own;
-        a new store is claimed for it even when no events are added.
+        a new store is claimed for it even when no events are added. A store
+        another collect is writing is refused, so two runs never interleave.
         """
+        with _locked(self.root):
+            return self._add(pairs, partition)
+
+    def _add(self, pairs: list[tuple[Event, dict]], partition: dict) -> int:
         claimed = self.partition()
         if claimed is not None and claimed != partition:
             raise EvidenceError(f"store {self.root} holds partition {claimed}, not {partition}")
@@ -80,6 +90,24 @@ class Store:
         merged.sort(key=Event.sort_key)
         _atomic_write(self.events_path, b"".join(canonical.event_line(e.model_dump()) for e in merged))
         return len(new_lines)
+
+
+@contextmanager
+def _locked(root: Path):
+    root.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":  # shortcut: no flock, so two collects into one store can still race there
+        yield
+    else:
+        fd = os.open(root, os.O_RDONLY)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise EvidenceError(f"store {root} is in use by another collect; "
+                                    "run again when it ends") from None
+            yield
+        finally:
+            os.close(fd)
 
 
 def _atomic_write(path: Path, data: bytes):
