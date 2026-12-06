@@ -27,7 +27,9 @@ class _Group(click.Group):
     def invoke(self, ctx):
         try:
             return super().invoke(ctx)
-        except EvidenceError as exc:
+        # OSError: a path problem (a file where a folder belongs, no permission,
+        # disk full) is the user's to fix too, so it gets the same one line.
+        except (EvidenceError, OSError) as exc:
             raise _DataError(str(exc)) from exc
 
 

@@ -23,7 +23,10 @@ class Store:
     def partition(self) -> dict | None:
         if not self.partition_path.exists():
             return None
-        return json.loads(self.partition_path.read_bytes())
+        try:
+            return json.loads(self.partition_path.read_bytes())
+        except ValueError:
+            raise EvidenceError(f"{self.partition_path} is not valid JSON") from None
 
     def lines(self) -> list[bytes]:
         if not self.events_path.exists():
