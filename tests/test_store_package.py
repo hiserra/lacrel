@@ -31,7 +31,7 @@ def pin_tool_version(monkeypatch):
 
 def collect(store_dir, tenant="north"):
     db = make_db(Path(store_dir).parent / f"log-{tenant}.db")
-    pairs, _ = agw.read_db(db, Scrubber.default(), tenant)
+    pairs, _, _ = agw.read_db(db, Scrubber.default(), tenant)
     return Store(store_dir).add(pairs, {"source": "agentgateway", "tenant": tenant})
 
 

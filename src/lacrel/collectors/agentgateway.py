@@ -7,7 +7,7 @@ dropped, so new upstream fields never leak into a package by default.
 import json
 import sqlite3
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from ..errors import EvidenceError
@@ -43,6 +43,13 @@ SCRUB_ATTRS = ("error", "lacrel.target", "lacrel.denial", "lacrel.actor",
                "lacrel.run_id", "lacrel.request_id", "gen_ai.request.model",
                "gen_ai.response.model", "agw.ai.original_model")
 SCRUB_COLUMNS = ("error", "gen_ai_request_model", "gen_ai_response_model")
+
+
+# A row is written when its call completes, so a long call can land after
+# shorter, later ones. A re-collect re-reads this much before its cursor;
+# duplicates are skipped by the store. shortcut: a row written more than this
+# long after it completed is missed until the cursor file is deleted.
+LOOKBACK = timedelta(hours=1)
 
 
 def event_id(row_id: str) -> str:
@@ -83,14 +90,18 @@ def tenant_of(attrs: dict) -> str | None:
     return tenant
 
 
-def _recorded_at(value) -> str:
+def _time(column: str, value) -> datetime:
     try:
         when = datetime.fromisoformat(value)
     except (TypeError, ValueError):
-        raise EvidenceError(f"started_at {value!r} is not an RFC 3339 time") from None
+        raise EvidenceError(f"{column} {value!r} is not an RFC 3339 time") from None
     if when.tzinfo is None:
-        raise EvidenceError(f"started_at {value!r} has no UTC offset")
-    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        raise EvidenceError(f"{column} {value!r} has no UTC offset")
+    return when.astimezone(UTC)
+
+
+def _recorded_at(value) -> str:
+    return _time("started_at", value).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _verdict(status, reason, denial) -> str:
@@ -148,10 +159,14 @@ def _normalize(row, attrs, scrubber):
     return event, raw
 
 
-def read_db(path: Path, scrubber: Scrubber, tenant: str | None,
-            allow_payload_rows: bool = False) -> tuple[list[tuple[Event, dict]], int]:
+def read_db(path: Path, scrubber: Scrubber, tenant: str | None, allow_payload_rows: bool = False,
+            since: datetime | None = None) -> tuple[list[tuple[Event, dict]], int, datetime | None]:
     """Events for one partition (tenant None = untenanted), ordered by row id,
-    and how many of the kept rows had a body captured (has_payload = 1).
+    how many of the kept rows had a body captured (has_payload = 1), and the
+    newest completed_at in the log (the next cursor; None for an empty log).
+
+    With `since` (the store's cursor), rows that completed more than LOOKBACK
+    before it are skipped unparsed: an earlier collect already read them.
 
     Opens the database read-only and never reads request_log_payloads.
     Nothing is written here.
@@ -161,6 +176,8 @@ def read_db(path: Path, scrubber: Scrubber, tenant: str | None,
     uri = path.resolve().as_uri() + "?mode=ro"
     pairs: list[tuple[Event, dict]] = []
     payload_rows = 0
+    newest: datetime | None = None
+    cutoff = since - LOOKBACK if since else None
     try:
         conn = sqlite3.connect(uri, uri=True)
         try:
@@ -176,6 +193,10 @@ def read_db(path: Path, scrubber: Scrubber, tenant: str | None,
             for values in conn.execute(f"SELECT {cols} FROM request_logs ORDER BY id"):  # noqa: S608
                 row = dict(zip((*KEEP_COLUMNS, "attributes_json"), values, strict=True))
                 try:
+                    completed = _time("completed_at", row["completed_at"])
+                    newest = max(newest, completed) if newest else completed
+                    if cutoff and completed < cutoff:
+                        continue
                     attrs = parse_attributes(row["attributes_json"])
                     row_tenant = tenant_of(attrs)
                 except EvidenceError as exc:
@@ -193,4 +214,4 @@ def read_db(path: Path, scrubber: Scrubber, tenant: str | None,
             conn.close()
     except sqlite3.Error as exc:
         raise EvidenceError(f"cannot read {path}: {exc}") from exc
-    return pairs, payload_rows
+    return pairs, payload_rows, newest

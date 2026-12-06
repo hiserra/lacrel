@@ -40,10 +40,16 @@ until 0.1.0. To work on lacrel itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
    remembers its tenant, and collecting another tenant into it is refused.
 
    The database is opened read-only. The scrubber redacts emails, SSNs and US
-   phone numbers in the error, requested-model and refusal-code fields before
-   anything is written;
-   `--scrub-patterns FILE` adds regexes, one per line. Re-collecting adds
-   nothing new; a changed record with a known id is refused.
+   phone numbers in the error, model, refusal-code, run ID and request ID
+   fields before anything is written; `--scrub-patterns FILE` adds regexes,
+   one per line. Re-collecting adds nothing new; a changed record with a
+   known id is refused.
+
+   A store remembers the newest call it collected (`cursor.json`, never
+   packaged). The next collect reads only calls that completed after one
+   hour before that, so a run stays fast as the log grows. Delete
+   `cursor.json` to read the whole log again. Run one collect per store at
+   a time; a second one is refused while the first is writing.
 
    If the gateway captured request bodies (`has_payload = 1`), `collect`
    stops, because those bodies may hold protected data. Pass

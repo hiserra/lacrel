@@ -3,12 +3,14 @@
 <store>/events.jsonl        canonical event lines, sorted, unique event_id
 <store>/raw/<source>/*.json  scrubbed raw records named by raw_ref
 <store>/partition.json      which source and tenant this store holds
+<store>/cursor.json         newest source time collected; never packaged
 """
 import json
 import os
 import sys
 import tempfile
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 
 if sys.platform != "win32":
@@ -24,6 +26,7 @@ class Store:
         self.root = Path(root)
         self.events_path = self.root / "events.jsonl"
         self.partition_path = self.root / "partition.json"
+        self.cursor_path = self.root / "cursor.json"
 
     def partition(self) -> dict | None:
         if not self.partition_path.exists():
@@ -32,6 +35,15 @@ class Store:
             return json.loads(self.partition_path.read_bytes())
         except ValueError:
             raise EvidenceError(f"{self.partition_path} is not valid JSON") from None
+
+    def cursor(self) -> datetime | None:
+        """Newest source time already collected; None reads the whole log."""
+        if not self.cursor_path.exists():
+            return None
+        try:
+            return datetime.fromisoformat(json.loads(self.cursor_path.read_bytes())["completed_at"])
+        except (ValueError, KeyError, TypeError):
+            raise EvidenceError(f"{self.cursor_path} is not a valid cursor; delete it to re-read the whole log") from None
 
     def lines(self) -> list[bytes]:
         if not self.events_path.exists():
@@ -48,15 +60,21 @@ class Store:
             out.append((event, line))
         return out
 
-    def add(self, pairs: list[tuple[Event, dict]], partition: dict) -> int:
+    def add(self, pairs: list[tuple[Event, dict]], partition: dict, cursor: datetime | None = None) -> int:
         """Add events and raw records. All-or-nothing; returns the count added.
 
         `partition` ({"source": ..., "tenant": ...}) must match the store's own;
         a new store is claimed for it even when no events are added. A store
         another collect is writing is refused, so two runs never interleave.
+        `cursor` is saved after the events, and only ever moves forward.
         """
         with _locked(self.root):
-            return self._add(pairs, partition)
+            added = self._add(pairs, partition)
+            if cursor is not None:
+                old = self.cursor()
+                if old is None or cursor > old:
+                    _atomic_write(self.cursor_path, canonical.event_line({"completed_at": cursor.isoformat()}))
+            return added
 
     def _add(self, pairs: list[tuple[Event, dict]], partition: dict) -> int:
         claimed = self.partition()

@@ -129,7 +129,8 @@ def test_scrubs_error_and_lacrel_text():
 # ---------------------------------------------------------------- read_db
 
 def read(db, tenant, **kw):
-    return agw.read_db(db, Scrubber.default(), tenant, **kw)
+    """(pairs, payload_rows); the cursor is tested through the CLI."""
+    return agw.read_db(db, Scrubber.default(), tenant, **kw)[:2]
 
 
 def ids(pairs):
@@ -265,7 +266,7 @@ def test_other_tenants_rows_are_not_held_in_memory(tmp_path):
     db = make_db(tmp_path / "big.db", [ROWS[1], *filler])
     tracemalloc.start()
     try:
-        pairs, _ = agw.read_db(db, Scrubber.default(), "north")
+        pairs, _, _ = agw.read_db(db, Scrubber.default(), "north")
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()

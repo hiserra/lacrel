@@ -17,6 +17,14 @@ package (the golden fixtures) is a format change.
   runs can no longer drop each other's events or mix tenants in one
   store. Not on Windows, which has no file lock for this.
 
+### Changed
+
+- `collect` remembers the newest call it collected (`cursor.json` in the
+  store, never packaged) and next time reads only calls that completed
+  after one hour before it. Before, every run parsed the whole gateway log
+  once per tenant and held the tenant's full history in memory. Delete
+  `cursor.json` to read the whole log again.
+
 ## [0.1.0a1] - 2026-12-06
 
 First pre-release.

@@ -59,8 +59,10 @@ def collect(source, db, store, tenant, untenanted, allow_payload_rows, scrub_pat
     scrubber = Scrubber.default()
     if scrub_patterns:
         scrubber = scrubber.with_file(scrub_patterns)
-    pairs, payload_rows = agentgateway.read_db(db, scrubber, tenant, allow_payload_rows)
-    added = Store(store).add(pairs, {"source": source, "tenant": tenant})
+    target = Store(store)
+    pairs, payload_rows, newest = agentgateway.read_db(db, scrubber, tenant, allow_payload_rows,
+                                                       since=target.cursor())
+    added = target.add(pairs, {"source": source, "tenant": tenant}, cursor=newest)
     if payload_rows:
         click.echo(f"warning: {payload_rows} rows had request bodies captured by the gateway "
                    "(has_payload = 1); lacrel did not read them", err=True)
