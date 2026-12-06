@@ -35,7 +35,8 @@ from a pushed `v*` tag, through PyPI trusted publishing. Never build or upload
 a release from a working folder.
 
 1. Set the version in `src/lacrel/__init__.py` (the only place it lives).
-2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version.
+2. In `CHANGELOG.md`, list the changes under `## [<version>] - <date>` and
+   add the version's compare link at the bottom of the file.
 3. Tag `v<version>` on `main` and push the tag.
 
 The same workflow builds and tests the package on every pull request (the
