@@ -38,9 +38,11 @@ a release from a working folder.
 2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version.
 3. Tag `v<version>` on `main` and push the tag.
 
-The workflow stops unless the tag equals `v` plus the package version. It
-builds and tests the wheel, then publishes from the protected GitHub
-environment `pypi`. The publish action adds PEP 740 sigstore attestations
+The same workflow builds and tests the package on every pull request (the
+required `build` check), so the build that publishes is one every pull
+request already ran. On a tag it also stops unless the tagged commit is on
+`main` and the tag equals `v` plus the built version, then publishes from the
+protected GitHub environment `pypi`. The publish action adds PEP 740 sigstore attestations
 under the workflow's identity. PyPI's trusted publisher names this repo,
 `release.yml` and `pypi`: renaming any of them breaks publishing.
 
