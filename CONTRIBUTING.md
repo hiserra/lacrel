@@ -30,13 +30,19 @@ throwaway SQLite database from both, so no binary database is committed.
 
 ## Releases
 
-Releases are built and published only by the GitHub Actions release workflow,
+Releases are built and published only by `.github/workflows/release.yml`,
 from a pushed `v*` tag, through PyPI trusted publishing. Never build or upload
 a release from a working folder.
 
 1. Set the version in `src/lacrel/__init__.py` (the only place it lives).
 2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version.
 3. Tag `v<version>` on `main` and push the tag.
+
+The workflow stops unless the tag equals `v` plus the package version. It
+builds and tests the wheel, then publishes from the protected GitHub
+environment `pypi`. The publish action adds PEP 740 sigstore attestations
+under the workflow's identity. PyPI's trusted publisher names this repo,
+`release.yml` and `pypi`: renaming any of them breaks publishing.
 
 The golden tests pin the tool version, so a version bump alone never changes
 `tests/golden/`.
