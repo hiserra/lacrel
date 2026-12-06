@@ -242,3 +242,14 @@ def test_gen_ai_content_attributes_are_dropped():
     assert not set(content) & set(raw["attributes"])
     assert raw["attributes"]["gen_ai.usage.input_tokens"] == 100
     assert raw["attributes"]["gen_ai.request.model"] == "north-model"
+
+
+def test_model_names_are_scrubbed_everywhere():
+    # The model field is caller text: a refused request still logs it.
+    pii = "jane.doe@clinic.example"
+    model_attrs = ("lacrel.target", "gen_ai.request.model", "gen_ai.response.model", "agw.ai.original_model")
+    event, raw = norm(edited(0, attrs=dict.fromkeys(model_attrs, pii),
+                             gen_ai_request_model=pii, gen_ai_response_model=pii))
+    assert event.target == "[REDACTED:email]"
+    assert pii not in json.dumps(raw)
+    assert raw["gen_ai_request_model"] == raw["gen_ai_response_model"] == "[REDACTED:email]"
