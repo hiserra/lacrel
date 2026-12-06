@@ -34,7 +34,10 @@ KEEP_ATTRS = frozenset({
 })
 KEEP_ATTR_PREFIXES = ("lacrel.",)
 # The strings that can carry caller text; identifiers are never rewritten.
-SCRUB_ATTRS = ("error", "lacrel.target", "lacrel.denial")
+# A model name is caller text: the gateway logs it even when it refuses it.
+SCRUB_ATTRS = ("error", "lacrel.target", "lacrel.denial", "gen_ai.request.model",
+               "gen_ai.response.model", "agw.ai.original_model")
+SCRUB_COLUMNS = ("error", "gen_ai_request_model", "gen_ai_response_model")
 
 
 def event_id(row_id: str) -> str:
@@ -111,8 +114,9 @@ def _normalize(row, attrs, scrubber):
         if k in kept:
             kept[k] = scrubber.walk(kept[k])
     raw = {c: row.get(c) for c in KEEP_COLUMNS} | {"attributes": kept}
-    if isinstance(raw["error"], str):
-        raw["error"] = scrubber.text(raw["error"])
+    for c in SCRUB_COLUMNS:
+        if isinstance(raw[c], str):
+            raw[c] = scrubber.text(raw[c])
 
     eid = event_id(row_id)
     actor = row.get("agentgateway_user") or kept.get("agw.api_key.name") or "unknown"
@@ -129,7 +133,7 @@ def _normalize(row, attrs, scrubber):
         "run_id": kept.get("lacrel.run_id") or row.get("trace_id") or eid,
         "actor": actor,
         "action": "model call",
-        "target": row.get("gen_ai_request_model") or kept.get("lacrel.target") or "",
+        "target": raw["gen_ai_request_model"] or kept.get("lacrel.target") or "",
         "input_digest": "",
         "output_digest": "",
         "verdict": verdict,
