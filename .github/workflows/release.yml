@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  # No publishing rights here: only the publish job below can ask PyPI for an
+  # No publishing rights here: only the two publish jobs below can ask for an
   # upload token. Required check on main.
   build:
     runs-on: ubuntu-latest
@@ -52,7 +52,6 @@ jobs:
           name: dist
           path: dist/
           if-no-files-found: error
-          retention-days: 7
 
   # Tags only. A full rehearsal of the PyPI upload (trusted publisher,
   # attestations) on TestPyPI; if it fails, publish never starts. TestPyPI's
