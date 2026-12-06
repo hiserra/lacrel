@@ -154,6 +154,8 @@ def read_db(path: Path, scrubber: Scrubber, tenant: str | None,
     path = Path(path)
     # as_uri() percent-encodes '?', '#' and spaces, so the path is never read as URI options.
     uri = path.resolve().as_uri() + "?mode=ro"
+    pairs: list[tuple[Event, dict]] = []
+    payload_rows = 0
     try:
         conn = sqlite3.connect(uri, uri=True)
         try:
@@ -164,27 +166,26 @@ def read_db(path: Path, scrubber: Scrubber, tenant: str | None,
             if missing:
                 raise EvidenceError(f"{path}: request_logs has no column {', '.join(missing)}")
             cols = ", ".join(f'"{c}"' for c in (*KEEP_COLUMNS, "attributes_json"))
-            rows = conn.execute(f"SELECT {cols} FROM request_logs ORDER BY id").fetchall()  # noqa: S608
+            # Rows are streamed, not fetched all at once: the log holds every
+            # tenant's history and only grows.
+            for values in conn.execute(f"SELECT {cols} FROM request_logs ORDER BY id"):  # noqa: S608
+                row = dict(zip((*KEEP_COLUMNS, "attributes_json"), values, strict=True))
+                try:
+                    attrs = parse_attributes(row["attributes_json"])
+                    row_tenant = tenant_of(attrs)
+                except EvidenceError as exc:
+                    raise EvidenceError(f"row {row['id']}: {exc}") from exc
+                if row_tenant != tenant:
+                    continue
+                if row["has_payload"]:
+                    if not allow_payload_rows:
+                        raise EvidenceError(
+                            f"row {row['id']}: has_payload = 1 (the gateway is storing request bodies); "
+                            "rerun with --allow-payload-rows if that is intended")
+                    payload_rows += 1
+                pairs.append(normalize(row, attrs, scrubber))
         finally:
             conn.close()
     except sqlite3.Error as exc:
         raise EvidenceError(f"cannot read {path}: {exc}") from exc
-
-    pairs, payload_rows = [], 0
-    for values in rows:
-        row = dict(zip((*KEEP_COLUMNS, "attributes_json"), values, strict=True))
-        try:
-            attrs = parse_attributes(row["attributes_json"])
-            row_tenant = tenant_of(attrs)
-        except EvidenceError as exc:
-            raise EvidenceError(f"row {row['id']}: {exc}") from exc
-        if row_tenant != tenant:
-            continue
-        if row["has_payload"]:
-            if not allow_payload_rows:
-                raise EvidenceError(
-                    f"row {row['id']}: has_payload = 1 (the gateway is storing request bodies); "
-                    "rerun with --allow-payload-rows if that is intended")
-            payload_rows += 1
-        pairs.append(normalize(row, attrs, scrubber))
     return pairs, payload_rows

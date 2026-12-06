@@ -253,3 +253,21 @@ def test_model_names_are_scrubbed_everywhere():
     assert event.target == "[REDACTED:email]"
     assert pii not in json.dumps(raw)
     assert raw["gen_ai_request_model"] == raw["gen_ai_response_model"] == "[REDACTED:email]"
+
+
+def test_other_tenants_rows_are_not_held_in_memory(tmp_path):
+    # The gateway log only grows. Collecting one tenant must not hold every
+    # tenant's rows at once: 20,000 south rows of ~2 KB each are ~40 MB.
+    import tracemalloc
+    south = next(r for r in ROWS if '"lacrel.tenant":"south"' in r["attributes_json"].replace(" ", ""))
+    attrs = agw.parse_attributes(south["attributes_json"]) | {"lacrel.padding": "x" * 2000}
+    filler = [south | {"id": str(uuid.uuid4()), "attributes_json": json.dumps(attrs)} for _ in range(20_000)]
+    db = make_db(tmp_path / "big.db", [ROWS[1], *filler])
+    tracemalloc.start()
+    try:
+        pairs, _ = agw.read_db(db, Scrubber.default(), "north")
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert len(pairs) == 1
+    assert peak < 10_000_000, f"peak {peak / 1e6:.0f} MB"
