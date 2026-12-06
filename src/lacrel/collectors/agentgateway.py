@@ -31,11 +31,16 @@ KEEP_ATTRS = frozenset({
     "gen_ai.operation.name", "gen_ai.provider.name", "gen_ai.request.model",
     "gen_ai.response.model", "gen_ai.request.max_tokens", "gen_ai.usage.input_tokens",
     "gen_ai.usage.output_tokens",
+    # The fields examples/agentgateway/lacrel-logging.yaml adds, by name too.
+    "lacrel.actor", "lacrel.tenant", "lacrel.target", "lacrel.denial",
+    "lacrel.run_id", "lacrel.request_id",
 })
-KEEP_ATTR_PREFIXES = ("lacrel.",)
-# The strings that can carry caller text; identifiers are never rewritten.
-# A model name is caller text: the gateway logs it even when it refuses it.
-SCRUB_ATTRS = ("error", "lacrel.target", "lacrel.denial", "gen_ai.request.model",
+# The strings that can carry caller text. A model name is caller text (the
+# gateway logs it even when it refuses it), and so are the run and request
+# IDs, which come from client headers. Only the tenant, which partitions
+# stores, comes from the operator's key metadata and is never rewritten.
+SCRUB_ATTRS = ("error", "lacrel.target", "lacrel.denial", "lacrel.actor",
+               "lacrel.run_id", "lacrel.request_id", "gen_ai.request.model",
                "gen_ai.response.model", "agw.ai.original_model")
 SCRUB_COLUMNS = ("error", "gen_ai_request_model", "gen_ai_response_model")
 
@@ -109,7 +114,7 @@ def _normalize(row, attrs, scrubber):
     row_id = row.get("id")
     if not isinstance(row_id, str) or not row_id:
         raise EvidenceError("row has no id")
-    kept = {k: v for k, v in attrs.items() if k in KEEP_ATTRS or k.startswith(KEEP_ATTR_PREFIXES)}
+    kept = {k: v for k, v in attrs.items() if k in KEEP_ATTRS}
     for k in SCRUB_ATTRS:
         if k in kept:
             kept[k] = scrubber.walk(kept[k])

@@ -271,3 +271,19 @@ def test_other_tenants_rows_are_not_held_in_memory(tmp_path):
         tracemalloc.stop()
     assert len(pairs) == 1
     assert peak < 10_000_000, f"peak {peak / 1e6:.0f} MB"
+
+
+def test_client_header_fields_are_scrubbed():
+    # lacrel.run_id and lacrel.request_id come from client headers: caller text.
+    _, raw = norm(edited(1, attrs={"lacrel.run_id": "run for jane.doe@clinic.example",
+                                   "lacrel.request_id": "ssn 123-45-6789"}))
+    event, _ = norm(edited(1, attrs={"lacrel.run_id": "run for jane.doe@clinic.example"}))
+    assert event.run_id == "run for [REDACTED:email]"
+    assert raw["attributes"]["lacrel.run_id"] == "run for [REDACTED:email]"
+    assert raw["attributes"]["lacrel.request_id"] == "ssn [REDACTED:ssn]"
+
+
+def test_unknown_lacrel_attributes_are_dropped():
+    _, raw = norm(edited(1, attrs={"lacrel.note": "free text"}))
+    assert "lacrel.note" not in raw["attributes"]
+    assert raw["attributes"]["lacrel.tenant"] == "north"
