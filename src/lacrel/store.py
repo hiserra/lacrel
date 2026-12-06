@@ -2,7 +2,9 @@
 
 <store>/events.jsonl        canonical event lines, sorted, unique event_id
 <store>/raw/<source>/*.json  scrubbed raw records named by raw_ref
+<store>/partition.json      which source and tenant this store holds
 """
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -16,6 +18,15 @@ class Store:
     def __init__(self, root: Path):
         self.root = Path(root)
         self.events_path = self.root / "events.jsonl"
+        self.partition_path = self.root / "partition.json"
+
+    def partition(self) -> dict | None:
+        if not self.partition_path.exists():
+            return None
+        try:
+            return json.loads(self.partition_path.read_bytes())
+        except ValueError:
+            raise EvidenceError(f"{self.partition_path} is not valid JSON") from None
 
     def lines(self) -> list[bytes]:
         if not self.events_path.exists():
@@ -32,10 +43,21 @@ class Store:
             out.append((event, line))
         return out
 
-    def add(self, pairs: list[tuple[Event, dict]]) -> int:
-        """Add events and raw records. All-or-nothing; returns the count added."""
+    def add(self, pairs: list[tuple[Event, dict]], partition: dict) -> int:
+        """Add events and raw records. All-or-nothing; returns the count added.
+
+        `partition` ({"source": ..., "tenant": ...}) must match the store's own;
+        a new store is claimed for it even when no events are added.
+        """
+        claimed = self.partition()
+        if claimed is not None and claimed != partition:
+            raise EvidenceError(f"store {self.root} holds partition {claimed}, not {partition}")
+        if claimed is None and (self.events_path.exists() or (self.root / "raw").exists()):
+            raise EvidenceError(f"store {self.root} has data but no partition.json; "
+                                "it cannot be claimed for a partition")
         existing = {e.event_id: line for e, line in self.events()}
-        new_lines, new_raw = {}, {}
+        new_lines: dict[str, bytes] = {}
+        new_raw: dict[Path, bytes] = {}
         for event, raw in pairs:
             line = canonical.event_line(event.model_dump())
             raw_bytes = canonical.line(raw)
@@ -48,6 +70,8 @@ class Store:
                 continue
             new_lines[event.event_id] = line
             new_raw[raw_path] = raw_bytes
+        if claimed is None:
+            _atomic_write(self.partition_path, canonical.event_line(partition))
         if not new_lines:
             return 0
         for path, data in new_raw.items():

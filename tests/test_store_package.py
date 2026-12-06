@@ -7,77 +7,44 @@ from pathlib import Path
 
 import pytest
 
-from lacrel.collectors import litellm
+from lacrel.collectors import agentgateway as agw
 from lacrel.errors import EvidenceError
 from lacrel.package import build
 from lacrel.scrub import Scrubber
 from lacrel.store import Store
+from gateway_db import make_db
 from helpers import manifest_problems, replay
 
-HERE = Path(__file__).parent
-FIXTURE = HERE / "fixtures" / "litellm" / "standard_logging.jsonl"
-GOLDEN = HERE / "golden"
-GOLDEN_NAME = "longhorn-m1-20261123"
+GOLDEN = Path(__file__).parent / "golden"
+ARGS = dict(name="longhorn-m1", data_class="fictional-demo", date="20261123")
+PARTITIONS = {"north": "north", "south": "south", "untenanted": None}
+# Packages name the lacrel version that built them. Pin it here so a release
+# (a version bump) does not change the golden bytes; only a format change may.
+GOLDEN_VERSION = "0.0.0+golden"
 
 
-def collect(store_dir, log=FIXTURE, **kw):
-    pairs = litellm.read_log(log, Scrubber.default(), **kw)
-    return Store(store_dir).add(pairs)
+@pytest.fixture(autouse=True)
+def pin_tool_version(monkeypatch):
+    monkeypatch.setattr("lacrel.manifest.__version__", GOLDEN_VERSION)
+    monkeypatch.setattr("lacrel.readme.__version__", GOLDEN_VERSION)
 
 
-def make_package(tmp_path, sub="a"):
+def collect(store_dir, tenant="north"):
+    db = make_db(Path(store_dir).parent / f"log-{tenant}.db")
+    pairs, _ = agw.read_db(db, Scrubber.default(), tenant)
+    return Store(store_dir).add(pairs, {"source": "agentgateway", "tenant": tenant})
+
+
+def make_package(tmp_path, tenant="north", sub="a"):
     store = tmp_path / sub / "store"
-    collect(store)
+    collect(store, tenant)
     out = tmp_path / sub / "out"
     out.mkdir()
-    return build(store, name="longhorn-m1", out=out, data_class="fictional-demo", date="20261123")
+    return build(store, out=out, **ARGS)
 
 
 def tree(root):
     return sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
-
-
-def test_collect_writes_sorted_canonical_store(tmp_path):
-    added = collect(tmp_path / "s")
-    assert added == 7
-    lines = (tmp_path / "s" / "events.jsonl").read_bytes().splitlines()
-    keys = [(json.loads(line)["recorded_at"], json.loads(line)["event_id"]) for line in lines]
-    assert keys == sorted(keys)
-    assert len(list((tmp_path / "s" / "raw" / "litellm").iterdir())) == 7
-
-
-def test_recollect_is_idempotent(tmp_path):
-    collect(tmp_path / "s")
-    before = (tmp_path / "s" / "events.jsonl").read_bytes()
-    assert collect(tmp_path / "s") == 0
-    assert (tmp_path / "s" / "events.jsonl").read_bytes() == before
-
-
-def test_conflicting_duplicate_rejected_and_store_untouched(tmp_path):
-    collect(tmp_path / "s")
-    before = {p: p.read_bytes() for p in (tmp_path / "s").rglob("*") if p.is_file()}
-    lines = FIXTURE.read_text(encoding="utf-8").splitlines()
-    first = json.loads(lines[0])
-    first["messages"][0]["content"] = "changed after the fact (fictional)"
-    log = tmp_path / "edited.jsonl"
-    log.write_text(json.dumps(first) + "\n", encoding="utf-8")
-    with pytest.raises(EvidenceError, match="conflict"):
-        collect(tmp_path / "s", log=log)
-    after = {p: p.read_bytes() for p in (tmp_path / "s").rglob("*") if p.is_file()}
-    assert after == before
-
-
-def test_digest_only_vs_full_store_is_a_conflict(tmp_path):
-    collect(tmp_path / "s")
-    with pytest.raises(EvidenceError, match="conflict"):
-        collect(tmp_path / "s", digest_only=True)
-
-
-def test_bad_log_line_names_the_line(tmp_path):
-    log = tmp_path / "bad.jsonl"
-    log.write_text(FIXTURE.read_text(encoding="utf-8").splitlines()[0] + "\n{not json\n")
-    with pytest.raises(EvidenceError, match="line 2"):
-        collect(tmp_path / "s", log=log)
 
 
 def test_package_layout(tmp_path):
@@ -87,8 +54,12 @@ def test_package_layout(tmp_path):
     files = tree(pkg)
     assert {"README.txt", "events.jsonl", "chain.jsonl", "manifest.json"} <= set(files)
     assert "index.md" not in files and "signature.bundle" not in files
-    assert sum(f.startswith("raw/litellm/") for f in files) == 7
-    assert sum(f.startswith("raw/trace/") for f in files) == 3
+    assert sum(f.startswith("raw/agentgateway/") for f in files) == 3
+    assert sum(f.startswith("raw/trace/") for f in files) == 1
+
+
+def test_partition_json_not_in_package(tmp_path):
+    assert "partition.json" not in tree(make_package(tmp_path))
 
 
 def test_package_integrity_checks_pass(tmp_path):
@@ -103,13 +74,29 @@ def test_package_integrity_checks_pass(tmp_path):
         assert (pkg / json.loads(line)["raw_ref"]).is_file()
 
 
+def test_readme_states_partition_and_coverage(tmp_path):
+    north = (make_package(tmp_path, "north", "n") / "README.txt").read_text(encoding="utf-8")
+    assert "Partition: tenant north\n" in north
+    assert "Digest coverage: input digests: 0 of 3 events; output digests: 0 of 3\n" in north
+    anon = (make_package(tmp_path, None, "u") / "README.txt").read_text(encoding="utf-8")
+    assert "Partition: untenanted: gateway-level refusals\n" in anon
+
+
+def test_package_requires_partition(tmp_path):
+    store = tmp_path / "store"
+    collect(store)
+    (store / "partition.json").unlink()
+    with pytest.raises(EvidenceError, match="partition"):
+        build(store, out=tmp_path, **ARGS)
+
+
 def test_manifest_check_catches_edit_and_extra_file(tmp_path):
     pkg = make_package(tmp_path)
-    raw = next((pkg / "raw" / "litellm").iterdir())
-    raw.write_bytes(raw.read_bytes().replace(b"gpt-4o-mini", b"gpt-4o-maxi"))
+    raw = next((pkg / "raw" / "agentgateway").iterdir())
+    raw.write_bytes(raw.read_bytes().replace(b"north", b"nerth"))
     (pkg / "extra.txt").write_text("x")
     problems = manifest_problems(pkg)
-    assert any("raw/litellm/" in p and "sha256" in p for p in problems)
+    assert any("raw/agentgateway/" in p and "sha256" in p for p in problems)
     assert any("extra.txt" in p for p in problems)
 
 
@@ -131,8 +118,7 @@ def test_mappings_are_copied_and_listed(tmp_path):
 def test_existing_target_is_an_error(tmp_path):
     make_package(tmp_path)
     with pytest.raises(EvidenceError, match="exists"):
-        build(tmp_path / "a" / "store", name="longhorn-m1", out=tmp_path / "a" / "out",
-              data_class="fictional-demo", date="20261123")
+        build(tmp_path / "a" / "store", out=tmp_path / "a" / "out", **ARGS)
     assert len(list((tmp_path / "a" / "out").iterdir())) == 1  # no temp dir left behind
 
 
@@ -142,9 +128,8 @@ def test_existing_target_is_an_error(tmp_path):
 def test_bad_package_arguments(tmp_path, kw):
     store = tmp_path / "store"
     collect(store)
-    args = dict(name="ok", out=tmp_path, data_class="fictional-demo", date="20261123") | kw
     with pytest.raises(EvidenceError):
-        build(store, **args)
+        build(store, out=tmp_path, **(ARGS | kw))
 
 
 def test_store_tamper_is_caught_at_package_time(tmp_path):
@@ -153,27 +138,35 @@ def test_store_tamper_is_caught_at_package_time(tmp_path):
     ev = store / "events.jsonl"
     ev.write_bytes(ev.read_bytes().replace(b'":"', b'": "', 1))
     with pytest.raises(EvidenceError, match="canonical"):
-        build(store, name="x", out=tmp_path, data_class="fictional-demo", date="20261123")
+        build(store, out=tmp_path, **ARGS)
 
 
 def test_two_runs_are_byte_identical(tmp_path):
-    a = make_package(tmp_path, "a")
-    b = make_package(tmp_path, "b")
+    a = make_package(tmp_path, sub="a")
+    b = make_package(tmp_path, sub="b")
     assert a.name == b.name
     assert tree(a) == tree(b)
     _, mismatch, errors = filecmp.cmpfiles(a, b, tree(a), shallow=False)
     assert mismatch == [] and errors == []
 
 
-def test_golden(tmp_path):
-    pkg = make_package(tmp_path)
-    golden_parent = GOLDEN
+@pytest.mark.parametrize("label", sorted(PARTITIONS))
+def test_golden(tmp_path, label):
+    pkg = make_package(tmp_path, PARTITIONS[label])
+    golden_parent = GOLDEN / label
     if os.environ.get("UPDATE_GOLDEN") == "1":
         shutil.rmtree(golden_parent, ignore_errors=True)
         golden_parent.mkdir(parents=True)
         shutil.copytree(pkg, golden_parent / pkg.name)
-    [golden] = [p for p in golden_parent.iterdir() if p.name.startswith(GOLDEN_NAME)]
+    [golden] = list(golden_parent.iterdir())
     assert pkg.name == golden.name
     assert tree(pkg) == tree(golden)
     for rel in tree(golden):
         assert (pkg / rel).read_bytes() == (golden / rel).read_bytes(), rel
+
+
+def test_package_names_the_tool_version(tmp_path):
+    pkg = make_package(tmp_path)
+    m = json.loads((pkg / "manifest.json").read_bytes())
+    assert m["generated_by"] == f"lacrel {GOLDEN_VERSION}"
+    assert f"Built by lacrel {GOLDEN_VERSION} " in (pkg / "README.txt").read_text(encoding="utf-8")

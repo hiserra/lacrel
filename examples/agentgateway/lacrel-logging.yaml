@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+#
+# The parts of an agentgateway (v1.7.0) config that lacrel needs. Merge them
+# into your own config. Checked against a live gateway on 2026-11-25.
+#
+# - The request log goes to SQLite: `lacrel collect --db` reads that file.
+# - `llm: metadata` logs metadata, usage and timing only, never prompts or
+#   completions. With it, every row has has_payload = 0.
+# - The lacrel.* fields are added under database.add only. Adding them under
+#   accessLog.add as well writes each key twice into attributes_json.
+# - Each API key needs `name` and `tenant` metadata. The tenant decides which
+#   customer's store a call lands in; clients cannot set it.
+
+config:
+  database:
+    url: sqlite:///data/agentgateway.db
+  logging:
+    database:
+      url: sqlite:///data/agentgateway.db
+
+frontendPolicies:
+  accessLog:
+    database:
+      llm: metadata
+      add:
+        lacrel.actor: apiKey.name
+        lacrel.tenant: apiKey.tenant
+        # The requested model. llm.requestModel is unset when the gateway
+        # refuses before routing, so fall back to the body's `model` field.
+        lacrel.target: default(llm.requestModel, jsonField(request.body, "model"))
+        # The gateway's own refusal code (e.g. model_not_allowed,
+        # budget_exceeded); empty for allowed calls.
+        lacrel.denial: 'response.code >= 400 ? default(json(response.body).error.code, "") : ""'
+        # Optional client headers that group calls into runs.
+        lacrel.run_id: request.headers["x-lacrel-run-id"]
+        lacrel.request_id: request.headers["x-lacrel-request-id"]
+
+llm:
+  policies:
+    apiKey:
+      mode: strict
+      keys:
+        - key: replace-with-a-secret-key  # one entry per caller
+          metadata:
+            name: north
+            tenant: north

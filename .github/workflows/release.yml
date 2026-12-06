@@ -1,0 +1,105 @@
+name: release
+
+# Builds and tests the package on every pull request and push to main. On a
+# v* tag it publishes to TestPyPI, then to PyPI (CONTRIBUTING.md, Releases).
+# The same build job serves both, so the build that publishes is the build
+# every pull request already ran. PyPI trusts this file by name: its trusted
+# publisher names hiserra/lacrel, release.yml and the environment pypi.
+# Renaming any of them breaks publishing.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # No publishing rights here: only the two publish jobs below can ask for an
+  # upload token. Required check on main.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # the tag check below needs origin/main
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      # main only takes changes that passed every required check; a tag
+      # anywhere else would publish code that skipped them.
+      - name: Tag must be on main
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          git merge-base --is-ancestor "${GITHUB_SHA}" origin/main \
+            || { echo "tag ${GITHUB_REF_NAME} is not on main" >&2; exit 1; }
+      - run: python -m pip install build==1.6.1 twine==7.0.0
+      - run: python -m build
+      - name: Tag must equal the built version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          test -f "dist/lacrel-${GITHUB_REF_NAME#v}-py3-none-any.whl" \
+            || { echo "tag ${GITHUB_REF_NAME} does not match the built version:" >&2; ls dist >&2; exit 1; }
+      - run: python -m twine check --strict dist/*
+      - name: Test the built wheel
+        run: |
+          python -m pip install dist/*.whl pytest
+          cd tests && python -m pytest -q -p no:cacheprovider --rootdir . --import-mode=importlib .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  # Tags only. A full rehearsal of the PyPI upload (trusted publisher,
+  # attestations) on TestPyPI; if it fails, publish never starts. TestPyPI's
+  # trusted publisher names hiserra/lacrel, release.yml and the environment
+  # testpypi. skip-existing lets a re-run reach PyPI when this version is
+  # already on TestPyPI from an earlier attempt.
+  publish-testpypi:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/lacrel/
+    permissions:
+      id-token: write
+    concurrency:
+      group: testpypi-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  # Tags only, after TestPyPI. The protected environment pypi holds the
+  # release until its rules pass (a required reviewer, v* tags only). The
+  # publish action makes PEP 740 sigstore attestations under this workflow's
+  # identity by default.
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build, publish-testpypi]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/lacrel/
+    permissions:
+      id-token: write
+    # Never two uploads at once, and never cancel one halfway.
+    concurrency:
+      group: pypi-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3

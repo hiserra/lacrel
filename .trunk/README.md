@@ -12,6 +12,13 @@ x86-64 and ARM64 are configured. Downloads need network access and writable
 caches. No account or provider credentials are needed. Live credential
 validation is disabled.
 
+Trunk does not verify the Betterleaks download, so bootstrap and both hooks run
+`.trunk/scripts/verify-betterleaks.sh` before Betterleaks runs. It compares the
+installed binary with the release checksum pinned per platform in
+`.trunk/betterleaks.sha256` and blocks on a mismatch. When you change the
+Betterleaks version in `trunk.yaml`, update that file from the release's
+`checksums.txt` (hash the extracted `betterleaks` binary, not the archive).
+
 Run bootstrap in every clone. It installs fail-closed `pre-commit` and secret-only
 `pre-push` hooks without setting `core.hooksPath`. Any custom hook or
 configured hooks path stops setup before hooks change. Chain
@@ -48,7 +55,9 @@ shell scripts; Betterleaks checks snapshot files recognized by Trunk. Add pinned
 app linters when an app exists. Missing Trunk, configuration, scanner or lint
 tooling blocks with a setup message. Tool versions have not changed.
 Deleting the indexed policy blocks the commit; unstaged policy edits cannot
-replace it. If the real index tree changes during validation, the hook aborts
+replace it for the lint step. The staged-secret scan runs `trunk exec` in the
+real checkout, so it uses the working-tree tool definition in `trunk.yaml`;
+the checksum check still pins which Betterleaks binary runs. If the real index tree changes during validation, the hook aborts
 and asks for a retry.
 
 ## What blocks a push

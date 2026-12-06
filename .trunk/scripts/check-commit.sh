@@ -4,6 +4,7 @@ fail() { echo "Commit blocked: $* Run: bash .trunk/scripts/bootstrap-checks.sh" 
 command -v trunk >/dev/null || fail 'Trunk is missing.'
 # Neither scanner may inherit a caller's replacement rule set.
 unset BETTERLEAKS_CONFIG BETTERLEAKS_CONFIG_TOML GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML
+bash .trunk/scripts/verify-betterleaks.sh || fail 'Scanner checksum check failed.'
 tree=$(git write-tree)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

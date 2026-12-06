@@ -3,9 +3,10 @@
 Seal AI agent run records into a dated, hash-chained, signed evidence package
 that a reviewer can check offline, without an account or a license.
 
-Status: pre-release (milestone M1). `collect` reads LiteLLM logs and `package`
-seals them. Control mapping (`map`) and the standalone Go verifier come next.
-The package format is pinned by golden fixtures in `tests/golden/`.
+Status: pre-release (milestone M1). `collect` reads the
+[agentgateway](https://agentgateway.dev) request log and `package` seals it.
+Control mapping (`map`) and the standalone Go verifier come next. The package
+format is pinned by golden fixtures in `tests/golden/`.
 
 ## Install
 
@@ -17,39 +18,50 @@ Python 3.12 or later.
 
 ## Use
 
-1. Get a LiteLLM log. Add the hook to LiteLLM so each call is appended as one
-   JSON line (`StandardLoggingPayload`):
+1. Set up the gateway. Merge
+   [`examples/agentgateway/lacrel-logging.yaml`](https://github.com/hiserra/lacrel/blob/main/examples/agentgateway/lacrel-logging.yaml)
+   into your agentgateway config. It writes the request log to SQLite with
+   metadata only (no prompts or completions) and adds the `lacrel.*` fields.
+   Give every API key `name` and `tenant` metadata.
 
-   ```python
-   import litellm
-   from lacrel.litellm_hook import EvidenceLog
-   litellm.callbacks = [EvidenceLog("litellm-run.jsonl")]
-   ```
-
-   The log holds prompts and responses. Protect it like the LiteLLM database.
-
-2. Collect it into a store. The scrubber runs before anything is written:
+2. Collect one store per tenant. The gateway log holds every tenant's calls;
+   each store holds one tenant's, so each customer gets only their own:
 
    ```bash
-   lacrel collect --source litellm litellm-run.jsonl --store store/
+   lacrel collect --source agentgateway --db agentgateway.db --store stores/north --tenant north
+   lacrel collect --source agentgateway --db agentgateway.db --store stores/south --tenant south
+   lacrel collect --source agentgateway --db agentgateway.db --store stores/gateway --untenanted
    ```
 
-   Options: `--scrub-patterns FILE` (extra regexes, one per line) and
-   `--digest-only` (keep only SHA-256 digests of prompts and responses).
-   Re-collecting the same log adds nothing. A changed record with a known id
-   is refused.
+   `--untenanted` collects the calls refused before a key matched (for
+   example a missing key). They are the operator's evidence, not a
+   customer's. Together the runs cover every row exactly once. A store
+   remembers its tenant, and collecting another tenant into it is refused.
 
-3. Seal a package:
+   The database is opened read-only. The scrubber redacts emails, SSNs and US
+   phone numbers in the error, requested-model and refusal-code fields before
+   anything is written;
+   `--scrub-patterns FILE` adds regexes, one per line. Re-collecting adds
+   nothing new; a changed record with a known id is refused.
+
+   If the gateway captured request bodies (`has_payload = 1`), `collect`
+   stops, because those bodies may hold protected data. Pass
+   `--allow-payload-rows` if that is intended. lacrel never reads the bodies,
+   and each raw record shows whether one was captured.
+
+3. Seal a package, one per store:
 
    ```bash
-   lacrel package store/ --name clinic-demo --out out/ \
+   lacrel package stores/north --name clinic-demo --out out/ \
      --data-class "fictional demo data" --date 20261123
    ```
 
    The output folder is `<name>-<YYYYMMDD>-<first 8 hex of the chain tip>`.
-   Its `README.txt` explains how to check it with `jq`, `sha256sum`, and
-   `python3`. Add `--sign --signer-identity ID --signer-issuer URL` to sign
-   `manifest.json` with sigstore.
+   Its `README.txt` names the tenant, says how many events carry prompt and
+   response digests (none, with metadata-only logging), and explains how to
+   check the package with `jq`, `sha256sum`, and `python3`. Add
+   `--sign --signer-identity ID --signer-issuer URL` to sign `manifest.json`
+   with sigstore.
 
    **The signer identity is written to the public Rekor log permanently.** Use a
    role or CI workflow identity, never a personal address.
@@ -61,7 +73,7 @@ Python 3.12 or later.
   README.txt        plain-language description and manual checks
   events.jsonl      one RFC 8785 canonical JSON event per line, ordered
   chain.jsonl       H(0)=SHA256("agent-evidence-v0"); H(n)=SHA256(hex(H(n-1)) || line n)
-  raw/              scrubbed source records and TRACE trust records
+  raw/              scrubbed, allowlisted gateway log rows and TRACE trust records
   mappings/         control mappings, if supplied
   manifest.json     SHA-256 and size of every other file
   signature.bundle  sigstore bundle over manifest.json, if signed

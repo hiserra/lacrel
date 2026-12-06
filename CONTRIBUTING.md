@@ -23,5 +23,33 @@ python3 -m venv .venv
 .venv/bin/pytest
 ```
 
-`scripts/make_litellm_fixture.py` regenerates the LiteLLM fixture. It needs
-`litellm` in a separate venv; litellm is not a dependency of this package.
+`tests/fixtures/agentgateway/request_logs.jsonl` holds six `request_logs` rows
+captured from a live agentgateway v1.7.0 run with fictional keys and tenants.
+`schema.sql` beside it is that version's table definition; the tests build a
+throwaway SQLite database from both, so no binary database is committed.
+
+## Releases
+
+Releases are built and published only by `.github/workflows/release.yml`,
+from a pushed `v*` tag, through PyPI trusted publishing. Never build or upload
+a release from a working folder.
+
+1. Set the version in `src/lacrel/__init__.py` (the only place it lives).
+2. Move the `Unreleased` notes in `CHANGELOG.md` under the new version.
+3. Tag `v<version>` on `main` and push the tag.
+
+The same workflow builds and tests the package on every pull request (the
+required `build` check), so the build that publishes is one every pull request
+already ran. On a tag it also stops unless the tagged commit is on `main` and
+the tag equals `v` plus the built version. It then uploads to TestPyPI
+(environment `testpypi`) as a rehearsal, and only if that works, to PyPI from
+the protected environment `pypi`, which waits for a reviewer. The publish
+action adds PEP 740 sigstore attestations under the workflow's identity. The
+trusted publishers on PyPI and TestPyPI name this repo, `release.yml` and
+`pypi` or `testpypi`: renaming any of them breaks publishing.
+
+The golden tests pin the tool version, so a version bump alone never changes
+`tests/golden/`.
+
+lacrel is a command-line tool, not a library: its Python modules are not a
+public API, so the package ships no `py.typed` marker.

@@ -43,7 +43,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin" && tar -xzf trunk.tgz -C "$RUNNER_TEMP/bin" && rm trunk.tgz
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: trunk install --ci
+      - name: Check the Betterleaks binary against the pinned checksum
+        run: bash .trunk/scripts/verify-betterleaks.sh
       - run: trunk check --all --no-fix --show-existing --ci
+      # The hooks' own tests (.trunk/README.md, Verification): each builds
+      # throwaway repos and checks that real commits and pushes with a
+      # synthetic secret are blocked.
+      - name: Test the commit and push hooks
+        run: for t in .trunk/tests/test_*.py; do python3 "$t"; done
       - name: Secret scan, full history
         run: >-
           env -u BETTERLEAKS_CONFIG -u BETTERLEAKS_CONFIG_TOML -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML
@@ -71,7 +78,9 @@ jobs:
       - name: Scan workflows
         run: |
           report="$RUNNER_TEMP/trajan.json"
-          trajan github scan --path .github/workflows -o json > "$report"
+          # --path must be the repo root: Trajan 1.0.2 finds no workflows when
+          # given .github/workflows itself (it reports 0 workflows analyzed).
+          trajan github scan --path . -o json > "$report"
           # Fail closed: no analyzed workflow, a parse error, or a mismatched count is an error.
           jq -e '(.summary.workflows | type == "number" and . >= 1)
                  and .summary.errors == 0

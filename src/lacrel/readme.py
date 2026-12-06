@@ -8,6 +8,8 @@ What this is
 AI-agent activity records ({events} events across {runs} runs, {first} to
 {last}), sealed so that any later change is detectable.
 Data class: {data_class}
+Partition: {partition}
+Digest coverage: input digests: {n_in} of {events} events; output digests: {n_out} of {events}
 
 What is inside
   events.jsonl   every recorded agent action, one JSON record per line
@@ -49,7 +51,12 @@ Built by lacrel {version} (spec v1, 2026-11-18).
 """
 
 
-def render(*, name, date, tip, data_class, events, has_mappings, signer):
+def partition_text(partition: dict) -> str:
+    tenant = partition.get("tenant")
+    return f"tenant {tenant}" if tenant else "untenanted: gateway-level refusals"
+
+
+def render(*, name, date, tip, data_class, events, has_mappings, signer, partition):
     runs = len({e.run_id for e in events})
     if signer:
         identity, issuer = signer
@@ -68,7 +75,10 @@ def render(*, name, date, tip, data_class, events, has_mappings, signer):
         name=name, events=len(events), runs=runs,
         first=events[0].recorded_at if events else "-",
         last=events[-1].recorded_at if events else "-",
-        data_class=data_class, mappings_line=mappings_line,
+        data_class=data_class, partition=partition_text(partition),
+        n_in=sum(1 for e in events if e.input_digest),
+        n_out=sum(1 for e in events if e.output_digest),
+        mappings_line=mappings_line,
         signature_line=signature_line, signature_step=signature_step,
         date=f"{date[:4]}-{date[4:6]}-{date[6:]}", tip=tip, version=__version__,
     ).encode("utf-8")

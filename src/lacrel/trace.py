@@ -11,7 +11,9 @@ from . import canonical
 from .schema import Event
 
 SPEC_LABEL = "trace-trust-record 0.2 dev-preview"
-SAFE = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
+# Lowercase only: macOS and Windows disks ignore case, so "Run-A" and "run-a"
+# would collide there. Any other run ID gets a hashed name.
+SAFE = re.compile(r"^[a-z0-9._-]{1,128}$")
 
 
 def filename(run_id: str) -> str:
@@ -31,7 +33,7 @@ def write(root: Path, events: list[Event], data_class: str) -> None:
             transcript.update((root / e.raw_ref).read_bytes())
         record = {
             "data_class": data_class,
-            "models": sorted({e.target for e in run}),
+            "models": sorted({e.target for e in run if e.target}),
             "recorded_at": run[-1].recorded_at,
             "run_id": run_id,
             "sources": sorted({e.source for e in run}),

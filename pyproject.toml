@@ -4,13 +4,28 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lacrel"
-version = "0.1.0.dev0"
+dynamic = ["version"]
 description = "Seal AI agent run records into a dated, hash-chained, signed evidence package."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "Hiserra, LLC" }]
+keywords = ["ai-agents", "audit", "evidence", "compliance", "sigstore", "hash-chain"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+  "Topic :: System :: Logging",
+]
 dependencies = [
   "click>=8.5.1,<9",
   "pydantic>=2.14.4,<3",
@@ -18,14 +33,36 @@ dependencies = [
   "sigstore>=4.6,<5",
 ]
 
+[project.urls]
+Source = "https://github.com/hiserra/lacrel"
+Issues = "https://github.com/hiserra/lacrel/issues"
+Changelog = "https://github.com/hiserra/lacrel/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 test = ["pytest>=9.2"]
 
 [project.scripts]
 lacrel = "lacrel.cli:main"
 
+[tool.hatch.version]
+path = "src/lacrel/__init__.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/lacrel"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+# An explicit list, so a build from a working folder never picks up local
+# files (.trunk/logs, coverage data) that only .trunk/.gitignore hides.
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src",
+  "/tests",
+  "/examples",
+  "/README.md",
+  "/CHANGELOG.md",
+  "/CONTRIBUTING.md",
+  "/SECURITY.md",
+  "/LICENSE",
+]
