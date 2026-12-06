@@ -11,10 +11,11 @@ format is pinned by golden fixtures in `tests/golden/`.
 ## Install
 
 ```bash
-pip install -e .            # from a checkout; not on PyPI yet
+pipx install --pre lacrel     # or: pip install --pre lacrel
 ```
 
-Python 3.12 or later.
+Python 3.12 or later. `--pre` allows pre-releases, which is all lacrel has
+until 0.1.0. To work on lacrel itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Use
 

@@ -7,6 +7,10 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+## [0.1.0a1] - 2026-12-06
+
+First pre-release.
+
 ### Added
 
 - `lacrel collect --source agentgateway`: reads the agentgateway SQLite
