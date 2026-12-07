@@ -69,3 +69,22 @@ def test_unlabelled_store_with_events_is_not_claimed(tmp_path):
     with pytest.raises(EvidenceError, match="partition"):
         store.add(pairs(tmp_path, "north", name="b.db"), NORTH)
     assert snapshot(tmp_path / "s") == before
+
+
+@pytest.mark.skipif(not hasattr(__import__("os"), "O_DIRECTORY"), reason="POSIX only")
+def test_store_in_use_is_refused_and_untouched(tmp_path):
+    # Two collects into one store at once could drop events or mix tenants.
+    import fcntl
+    import os
+    root = tmp_path / "n"
+    root.mkdir()
+    north = pairs(tmp_path, "north")
+    fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with pytest.raises(EvidenceError, match="in use"):
+            Store(root).add(north, NORTH)
+    finally:
+        os.close(fd)
+    assert snapshot(root) == {}
+    assert Store(root).add(north, NORTH) > 0  # free again

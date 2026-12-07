@@ -16,3 +16,8 @@ def test_logging_example_sets_each_field_once():
     # Only under database.add: adding them under accessLog.add too writes each key twice.
     assert body.count("add:") == 1
     assert body.index("database:") < body.index("add:")
+
+
+def test_collector_keeps_every_example_field():
+    from lacrel.collectors.agentgateway import KEEP_ATTRS
+    assert set(FIELDS) <= KEEP_ATTRS

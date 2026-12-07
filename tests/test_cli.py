@@ -147,3 +147,51 @@ def test_corrupt_partition_file_is_a_one_line_error(tmp_path, db):
                   "--data-class", "fictional-demo", "--date", "20261123")):
         assert r.exit_code == 1
         assert r.output == f"error: {tmp_path / 's' / 'partition.json'} is not valid JSON\n"
+
+
+def north_row(row_id, completed_at):
+    return FIXTURE_ROWS[1] | {"id": row_id, "started_at": completed_at, "completed_at": completed_at}
+
+
+def insert(db, *rows):
+    conn = sqlite3.connect(db)
+    for row in rows:
+        conn.execute(f"INSERT INTO request_logs ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})",  # noqa: S608
+                     list(row.values()))
+    conn.commit()
+    conn.close()
+
+
+def test_recollect_skips_rows_older_than_the_lookback(tmp_path):
+    # The log only grows: a re-collect must not parse its whole history again.
+    db = make_db(tmp_path / "log.db", [*FIXTURE_ROWS, north_row("later-1", "2026-11-26T03:00:00+00:00")])
+    assert "4 new events" in collect(db, tmp_path / "s", "--tenant", "north").output
+    conn = sqlite3.connect(db)
+    # Every row from 2026-11-25 is now unreadable; a full rescan would fail on it.
+    conn.execute("UPDATE request_logs SET attributes_json = 'not json' WHERE completed_at < '2026-11-26'")
+    conn.commit()
+    conn.close()
+    insert(db, north_row("later-2", "2026-11-26T03:05:00+00:00"))
+    r = collect(db, tmp_path / "s", "--tenant", "north")
+    assert r.exit_code == 0, r.output
+    assert "1 new events" in r.output
+
+
+def test_row_written_late_within_the_lookback_is_collected(tmp_path):
+    # Rows land when a call completes, so a long call can arrive after later ones.
+    db = make_db(tmp_path / "log.db")
+    assert collect(db, tmp_path / "s", "--tenant", "north").exit_code == 0
+    insert(db, north_row("late-1", "2026-11-25T22:00:00+00:00"))
+    r = collect(db, tmp_path / "s", "--tenant", "north")
+    assert r.exit_code == 0, r.output
+    assert "1 new events" in r.output
+
+
+def test_cursor_stays_out_of_the_package(tmp_path, db):
+    collect(db, tmp_path / "s", "--tenant", "north")
+    assert (tmp_path / "s" / "cursor.json").exists()
+    (tmp_path / "out").mkdir()
+    run("package", tmp_path / "s", "--name", "demo", "--out", tmp_path / "out",
+        "--data-class", "fictional-demo", "--date", "20261123")
+    [pkg] = (tmp_path / "out").iterdir()
+    assert not list(pkg.rglob("cursor.json"))
