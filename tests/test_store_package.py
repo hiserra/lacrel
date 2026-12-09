@@ -100,6 +100,31 @@ def test_manifest_check_catches_edit_and_extra_file(tmp_path):
     assert any("extra.txt" in p for p in problems)
 
 
+def test_detached_signature_and_notary_receipt_allowed(tmp_path):
+    from lacrel import manifest
+
+    pkg = make_package(tmp_path)
+    (pkg / "signature.json").write_text('{"algorithm":"EC_SIGN_P256_SHA256"}\n', encoding="utf-8")
+    (pkg / "notary-receipt.json").write_text('{"algorithm":"EC_SIGN_P256_SHA256"}\n', encoding="utf-8")
+    assert manifest_problems(pkg) == []
+    m = json.loads((pkg / "manifest.json").read_bytes())
+    assert "signature.json" not in m["files"]
+    assert "notary-receipt.json" not in m["files"]
+    # Even if manifest.write runs on a directory that already holds detached
+    # signature/receipt files, it must exclude them from manifest.json.
+    manifest.write(pkg, package=m["package"], chain_tip=m["chain_tip"], event_count=m["event_count"])
+    rewritten = json.loads((pkg / "manifest.json").read_bytes())
+    assert "signature.json" not in rewritten["files"]
+    assert "notary-receipt.json" not in rewritten["files"]
+
+
+def test_readme_allows_post_seal_detached_signature(tmp_path):
+    pkg = make_package(tmp_path)
+    text = (pkg / "README.txt").read_text(encoding="utf-8")
+    assert "! -name signature.json ! -name notary-receipt.json" in text
+    assert "if signature.json or notary-receipt.json sits beside manifest.json" in text
+
+
 def test_mappings_are_copied_and_listed(tmp_path):
     store = tmp_path / "store"
     collect(store)

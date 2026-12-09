@@ -1,10 +1,17 @@
-"""manifest.json: SHA-256 and size of every file except itself and the bundle."""
+"""manifest.json: SHA-256 and size of every file except itself and detached signatures."""
 import hashlib
 from pathlib import Path
 
 from . import __version__, canonical
 
-EXCLUDED = ("manifest.json", "signature.bundle")
+# Detached signature and witness receipts sit beside manifest.json so
+# post-seal signing or external Notary witnessing never invalidates hashes.
+EXCLUDED = (
+    "manifest.json",
+    "signature.bundle",
+    "signature.json",
+    "notary-receipt.json",
+)
 # Format name, kept from before the lacrel rename so v1 packages match.
 SPEC = "agent-evidence spec v1 (2026-11-18)"
 

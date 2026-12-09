@@ -15,7 +15,10 @@ pipx install --pre lacrel     # or: pip install --pre lacrel
 ```
 
 Python 3.12 or later. `--pre` allows pre-releases, which is all lacrel has
-until 0.1.0. To work on lacrel itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
+until 0.1.0. For optional public keyless Sigstore signing, install the extra
+(`pip install --pre 'lacrel[sigstore]'`). Documentation lives at
+[lacrel.dev](https://lacrel.dev); to work on lacrel itself, see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Use
 
@@ -66,24 +69,33 @@ until 0.1.0. To work on lacrel itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
    The output folder is `<name>-<YYYYMMDD>-<first 8 hex of the chain tip>`.
    Its `README.txt` names the tenant, says how many events carry prompt and
    response digests (none, with metadata-only logging), and explains how to
-   check the package with `jq`, `sha256sum`, and `python3`. Add
-   `--sign --signer-identity ID --signer-issuer URL` to sign `manifest.json`
-   with sigstore.
+   check the package with `jq`, `sha256sum`, and `python3`.
 
-   **The signer identity is written to the public Rekor log permanently.** Use a
-   role or CI workflow identity, never a personal address.
+   For regulated or confidential workloads, leave `lacrel package` unsigned at
+   seal time and attach a detached `signature.json` or `notary-receipt.json`
+   (private KMS/HSM signature + RFC 3161 timestamp) beside `manifest.json`;
+   those filenames are excluded from `manifest.json` so post-seal witnessing
+   never invalidates package hashes.
+
+   For public or non-confidential artifacts, install `lacrel[sigstore]` and add
+   `--sign --signer-identity ID --signer-issuer URL` to sign `manifest.json`
+   with Sigstore. **The signer identity, timestamp, and package digest are
+   written to the public Rekor log permanently.** Use a role or CI workflow
+   identity, never a personal address or private customer workload.
 
 ## Package format
 
 ```text
 <name>-<YYYYMMDD>-<shorthash>/
-  README.txt        plain-language description and manual checks
-  events.jsonl      one RFC 8785 canonical JSON event per line, ordered
-  chain.jsonl       H(0)=SHA256("agent-evidence-v0"); H(n)=SHA256(hex(H(n-1)) || line n)
-  raw/              scrubbed, allowlisted gateway log rows and TRACE trust records
-  mappings/         control mappings, if supplied
-  manifest.json     SHA-256 and size of every other file
-  signature.bundle  sigstore bundle over manifest.json, if signed
+  README.txt           plain-language description and manual checks
+  events.jsonl         one RFC 8785 canonical JSON event per line, ordered
+  chain.jsonl          H(0)=SHA256("agent-evidence-v0"); H(n)=SHA256(hex(H(n-1)) || line n)
+  raw/                 scrubbed, allowlisted gateway log rows and TRACE trust records
+  mappings/            control mappings, if supplied
+  manifest.json        SHA-256 and size of every other file
+  signature.json       optional detached signature envelope over manifest digest
+  notary-receipt.json  optional external witness receipt (KMS/HSM + RFC 3161 TSA)
+  signature.bundle     optional Sigstore bundle over manifest.json (public Rekor)
 ```
 
 The same input always gives the same bytes. A change to the golden fixtures

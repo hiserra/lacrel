@@ -5,6 +5,20 @@ All notable changes to lacrel are listed here. The format follows
 [Semantic Versioning](https://semver.org/). A change to the bytes of a sealed
 package (the golden fixtures) is a format change.
 
+## [Unreleased]
+
+### Changed
+
+- **Package format (pre-0.1.0):** Reserve detached `signature.json` and
+  `notary-receipt.json` alongside `signature.bundle` outside `manifest.json`
+  and make unsigned `README.txt` verification steps signer-agnostic so
+  post-seal KMS/HSM signing or external Notary witnessing never invalidates
+  `manifest.json`. Regenerated `tests/golden/` fixtures.
+- Move `sigstore` from default runtime dependencies to the optional extra
+  `lacrel[sigstore]`, leaving default installs at three dependencies (`click`,
+  `pydantic`, `rfc8785`) and clarifying that public Rekor signing is for
+  non-confidential artifacts only.
+
 ## [0.1.0a2] - 2026-12-06
 
 ### Changed

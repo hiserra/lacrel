@@ -28,7 +28,7 @@ def manifest_problems(root: Path) -> list[str]:
     actual = {}
     for p in sorted(root.rglob("*")):
         rel = p.relative_to(root).as_posix()
-        if p.is_file() and rel not in ("manifest.json", "signature.bundle"):
+        if p.is_file() and rel not in ("manifest.json", "signature.bundle", "signature.json", "notary-receipt.json"):
             data = p.read_bytes()
             actual[rel] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
     problems = [f"{rel}: missing" for rel in sorted(set(listed) - set(actual))]

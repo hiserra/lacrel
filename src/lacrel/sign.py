@@ -9,12 +9,17 @@ from .errors import EvidenceError
 
 
 def sign_manifest(pkg: Path, identity: str, issuer: str) -> Path:
-    # Imported here so collect and package work without network setup.
-    from sigstore.errors import Error as SigstoreError
-    from sigstore.models import ClientTrustConfig
-    from sigstore.oidc import ExpiredIdentity, IdentityToken, Issuer, IssuerError, detect_credential
-    from sigstore.sign import SigningContext
-    from sigstore.verify import Verifier, policy
+    # Imported here so collect and unsigned package work without sigstore installed.
+    try:
+        from sigstore.errors import Error as SigstoreError
+        from sigstore.models import ClientTrustConfig
+        from sigstore.oidc import ExpiredIdentity, IdentityToken, Issuer, IssuerError, detect_credential
+        from sigstore.sign import SigningContext
+        from sigstore.verify import Verifier, policy
+    except ModuleNotFoundError as exc:
+        raise EvidenceError(
+            "sigstore signing requires the optional extra: pip install 'lacrel[sigstore]'"
+        ) from exc
 
     data = (pkg / "manifest.json").read_bytes()
     bundle_path = pkg / "signature.bundle"
