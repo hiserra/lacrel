@@ -19,7 +19,7 @@ How to verify (no account, no license, standard tools)
    Every line must print OK. Then check nothing was added (bash or zsh;
    must print nothing):
    diff <(jq -r '.files | keys[]' manifest.json | sort) \
-        <(find . -type f ! -name manifest.json ! -name signature.bundle ! -name signature.json ! -name notary-receipt.json | sed 's|^\./||' | sort)
+        <(find . -type f ! -path ./manifest.json ! -path ./signature.bundle | sed 's|^\./||' | sort)
 2. Hash chain - H(0)=SHA256("agent-evidence-v0");
    H(n)=SHA256(hex(H(n-1)) || line n of events.jsonl without its newline).
    With Python 3 installed, from inside this folder paste these lines
@@ -39,10 +39,7 @@ for i, line in enumerate(events, 1):
     prev = h
 print("CHAIN OK")
 PY
-3. Signature - if signature.json or notary-receipt.json sits beside manifest.json,
-   verify it offline against the signer's published keys (with
-   lacrel-verify, or openssl for ECDSA P-256 + RFC 3161 receipts).
-   Otherwise this package is unsigned: steps 1 and 2 show it is
+3. Signature - this package is unsigned. Steps 1 and 2 show it is
    internally consistent, not who sealed it or when.
 
 Seal date: 2026-11-23

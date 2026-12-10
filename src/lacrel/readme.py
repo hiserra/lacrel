@@ -23,7 +23,7 @@ How to verify (no account, no license, standard tools)
    Every line must print OK. Then check nothing was added (bash or zsh;
    must print nothing):
    diff <(jq -r '.files | keys[]' manifest.json | sort) \\
-        <(find . -type f ! -name manifest.json ! -name signature.bundle ! -name signature.json ! -name notary-receipt.json | sed 's|^\\./||' | sort)
+        <(find . -type f ! -path ./manifest.json ! -path ./signature.bundle | sed 's|^\\./||' | sort)
 2. Hash chain - H(0)=SHA256("agent-evidence-v0");
    H(n)=SHA256(hex(H(n-1)) || line n of events.jsonl without its newline).
    With Python 3 installed, from inside this folder paste these lines
@@ -67,13 +67,8 @@ def render(*, name, date, tip, data_class, events, has_mappings, signer, partiti
             f"     --cert-identity {identity} --cert-oidc-issuer {issuer}")
     else:
         signature_line = ""
-        signature_step = (
-            "if signature.json or notary-receipt.json sits beside manifest.json,\n"
-            "   verify it offline against the signer's published keys (with\n"
-            "   lacrel-verify, or openssl for ECDSA P-256 + RFC 3161 receipts).\n"
-            "   Otherwise this package is unsigned: steps 1 and 2 show it is\n"
-            "   internally consistent, not who sealed it or when."
-        )
+        signature_step = ("this package is unsigned. Steps 1 and 2 show it is\n"
+                          "   internally consistent, not who sealed it or when.")
     mappings_line = ("  mappings/      the control mappings supplied at package time\n"
                      if has_mappings else "")
     return TEMPLATE.format(

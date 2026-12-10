@@ -9,15 +9,19 @@ package (the golden fixtures) is a format change.
 
 ### Changed
 
-- **Package format (pre-0.1.0):** Reserve detached `signature.json` and
-  `notary-receipt.json` alongside `signature.bundle` outside `manifest.json`
-  and make unsigned `README.txt` verification steps signer-agnostic so
-  post-seal KMS/HSM signing or external Notary witnessing never invalidates
-  `manifest.json`. Regenerated `tests/golden/` fixtures.
 - Move `sigstore` from default runtime dependencies to the optional extra
   `lacrel[sigstore]`, leaving default installs at three dependencies (`click`,
   `pydantic`, `rfc8785`) and clarifying that public Rekor signing is for
   non-confidential artifacts only.
+
+### Fixed
+
+- **Package format:** the `README.txt` check that no file was added skipped
+  any file named `manifest.json` or `signature.bundle` in any folder, so a
+  file added as, for example, `raw/signature.bundle` passed. It now skips
+  those names only in the top folder. Packages from 0.1.0a2 and earlier carry
+  the old check; for those, use `! -path ./manifest.json ! -path ./signature.bundle`
+  in place of the `-name` tests.
 
 ## [0.1.0a2] - 2026-12-06
 

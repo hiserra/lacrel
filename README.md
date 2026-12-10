@@ -71,11 +71,9 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
    response digests (none, with metadata-only logging), and explains how to
    check the package with `jq`, `sha256sum`, and `python3`.
 
-   For regulated or confidential workloads, leave `lacrel package` unsigned at
-   seal time and attach a detached `signature.json` or `notary-receipt.json`
-   (private KMS/HSM signature + RFC 3161 timestamp) beside `manifest.json`;
-   those filenames are excluded from `manifest.json` so post-seal witnessing
-   never invalidates package hashes.
+   Leave packages of confidential or regulated workloads unsigned for now. A
+   private signing option (a KMS key and an RFC 3161 timestamp, no public log)
+   is planned.
 
    For public or non-confidential artifacts, install `lacrel[sigstore]` and add
    `--sign --signer-identity ID --signer-issuer URL` to sign `manifest.json`
@@ -93,8 +91,6 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
   raw/                 scrubbed, allowlisted gateway log rows and TRACE trust records
   mappings/            control mappings, if supplied
   manifest.json        SHA-256 and size of every other file
-  signature.json       optional detached signature envelope over manifest digest
-  notary-receipt.json  optional external witness receipt (KMS/HSM + RFC 3161 TSA)
   signature.bundle     optional Sigstore bundle over manifest.json (public Rekor)
 ```
 

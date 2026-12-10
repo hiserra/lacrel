@@ -3,6 +3,7 @@ import filecmp
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -100,29 +101,20 @@ def test_manifest_check_catches_edit_and_extra_file(tmp_path):
     assert any("extra.txt" in p for p in problems)
 
 
-def test_detached_signature_and_notary_receipt_allowed(tmp_path):
-    from lacrel import manifest
-
+@pytest.mark.skipif(shutil.which("find") is None, reason="needs POSIX find")
+def test_readme_file_check_lists_a_nested_file_with_an_excluded_name(tmp_path):
+    # The README's "nothing added" check skips manifest.json and
+    # signature.bundle only in the top folder; the same name deeper down is
+    # an added file and must show up.
     pkg = make_package(tmp_path)
-    (pkg / "signature.json").write_text('{"algorithm":"EC_SIGN_P256_SHA256"}\n', encoding="utf-8")
-    (pkg / "notary-receipt.json").write_text('{"algorithm":"EC_SIGN_P256_SHA256"}\n', encoding="utf-8")
-    assert manifest_problems(pkg) == []
-    m = json.loads((pkg / "manifest.json").read_bytes())
-    assert "signature.json" not in m["files"]
-    assert "notary-receipt.json" not in m["files"]
-    # Even if manifest.write runs on a directory that already holds detached
-    # signature/receipt files, it must exclude them from manifest.json.
-    manifest.write(pkg, package=m["package"], chain_tip=m["chain_tip"], event_count=m["event_count"])
-    rewritten = json.loads((pkg / "manifest.json").read_bytes())
-    assert "signature.json" not in rewritten["files"]
-    assert "notary-receipt.json" not in rewritten["files"]
-
-
-def test_readme_allows_post_seal_detached_signature(tmp_path):
-    pkg = make_package(tmp_path)
+    (pkg / "raw" / "signature.bundle").write_text("forged\n")
     text = (pkg / "README.txt").read_text(encoding="utf-8")
-    assert "! -name signature.json ! -name notary-receipt.json" in text
-    assert "if signature.json or notary-receipt.json sits beside manifest.json" in text
+    find_cmd = next(line for line in text.splitlines() if "find . -type f" in line)
+    find_cmd = find_cmd.strip().removeprefix("<(").split(" | ")[0]
+    listed = subprocess.run(find_cmd, shell=True, cwd=pkg, check=True,
+                            capture_output=True, text=True).stdout.split()
+    assert "./raw/signature.bundle" in listed
+    assert "./manifest.json" not in listed
 
 
 def test_mappings_are_copied_and_listed(tmp_path):
