@@ -5,6 +5,24 @@ All notable changes to lacrel are listed here. The format follows
 [Semantic Versioning](https://semver.org/). A change to the bytes of a sealed
 package (the golden fixtures) is a format change.
 
+## [0.1.0a3] - 2026-12-09
+
+### Changed
+
+- Move `sigstore` from default runtime dependencies to the optional extra
+  `lacrel[sigstore]`, leaving default installs at three dependencies (`click`,
+  `pydantic`, `rfc8785`) and clarifying that public Rekor signing is for
+  non-confidential artifacts only.
+
+### Fixed
+
+- **Package format:** the `README.txt` check that no file was added skipped
+  any file named `manifest.json` or `signature.bundle` in any folder, so a
+  file added as, for example, `raw/signature.bundle` passed. It now skips
+  those names only in the top folder. Packages from 0.1.0a2 and earlier carry
+  the old check; for those, use `! -path ./manifest.json ! -path ./signature.bundle`
+  in place of the `-name` tests.
+
 ## [0.1.0a2] - 2026-12-06
 
 ### Changed
@@ -43,5 +61,6 @@ First pre-release.
   pushed `v*` tag on `main` publishes it to TestPyPI, then to PyPI, through
   trusted publishing with PEP 740 attestations.
 
+[0.1.0a3]: https://github.com/hiserra/lacrel/compare/v0.1.0a2...v0.1.0a3
 [0.1.0a2]: https://github.com/hiserra/lacrel/compare/v0.1.0a1...v0.1.0a2
 [0.1.0a1]: https://github.com/hiserra/lacrel/releases/tag/v0.1.0a1

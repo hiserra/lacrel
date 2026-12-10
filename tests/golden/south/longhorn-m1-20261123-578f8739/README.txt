@@ -19,7 +19,7 @@ How to verify (no account, no license, standard tools)
    Every line must print OK. Then check nothing was added (bash or zsh;
    must print nothing):
    diff <(jq -r '.files | keys[]' manifest.json | sort) \
-        <(find . -type f ! -name manifest.json ! -name signature.bundle | sed 's|^\./||' | sort)
+        <(find . -type f ! -path ./manifest.json ! -path ./signature.bundle | sed 's|^\./||' | sort)
 2. Hash chain - H(0)=SHA256("agent-evidence-v0");
    H(n)=SHA256(hex(H(n-1)) || line n of events.jsonl without its newline).
    With Python 3 installed, from inside this folder paste these lines

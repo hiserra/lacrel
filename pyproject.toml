@@ -30,16 +30,18 @@ dependencies = [
   "click>=8.5.1,<9",
   "pydantic>=2.14.4,<3",
   "rfc8785>=0.1.4,<0.2",
-  "sigstore>=4.6,<5",
 ]
 
 [project.urls]
+Homepage = "https://lacrel.dev"
+Documentation = "https://lacrel.dev"
 Source = "https://github.com/hiserra/lacrel"
 Issues = "https://github.com/hiserra/lacrel/issues"
 Changelog = "https://github.com/hiserra/lacrel/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-test = ["pytest>=9.2"]
+sigstore = ["sigstore>=4.6,<5"]
+test = ["pytest>=9.2", "sigstore>=4.6,<5"]
 
 [project.scripts]
 lacrel = "lacrel.cli:main"
