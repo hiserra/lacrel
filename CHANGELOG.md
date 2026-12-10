@@ -5,7 +5,7 @@ All notable changes to lacrel are listed here. The format follows
 [Semantic Versioning](https://semver.org/). A change to the bytes of a sealed
 package (the golden fixtures) is a format change.
 
-## [Unreleased]
+## [0.1.0a3] - 2026-12-09
 
 ### Changed
 
@@ -57,5 +57,6 @@ First pre-release.
   pushed `v*` tag on `main` publishes it to TestPyPI, then to PyPI, through
   trusted publishing with PEP 740 attestations.
 
+[0.1.0a3]: https://github.com/hiserra/lacrel/compare/v0.1.0a2...v0.1.0a3
 [0.1.0a2]: https://github.com/hiserra/lacrel/compare/v0.1.0a1...v0.1.0a2
 [0.1.0a1]: https://github.com/hiserra/lacrel/releases/tag/v0.1.0a1
