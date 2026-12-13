@@ -1,0 +1,10 @@
+# Illustrative starter skeleton. The control wording has NOT been checked
+# against the primary source; check it before relying on this file.
+# Not legal advice.
+framework = "SOC 2 Trust Services Criteria - Security"
+status = "illustrative"
+
+[[rules]]
+id = "logged-actions"
+when = { action = ["model call", "tool call", "policy verdict"] }
+controls = [{ id = "CC7.2", title = "System monitoring for anomalies" }]

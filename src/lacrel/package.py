@@ -12,17 +12,21 @@ from .store import Store
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 
-def _check_args(name, date, data_class):
+def check_name(name: str, data_class: str) -> None:
     if not NAME.match(name):
         raise EvidenceError(f"bad --name {name!r}: use lowercase letters, digits, and '-'")
+    if not data_class.strip() or "\n" in data_class:
+        raise EvidenceError("--data-class must be one non-empty line")
+
+
+def _check_args(name, date, data_class):
+    check_name(name, data_class)
     try:
         if not re.fullmatch(r"\d{8}", date):
             raise ValueError
         datetime.strptime(date, "%Y%m%d")
     except ValueError:
         raise EvidenceError(f"bad --date {date!r}: use YYYYMMDD") from None
-    if not data_class.strip() or "\n" in data_class:
-        raise EvidenceError("--data-class must be one non-empty line")
 
 
 def build(store: Path, *, name: str, out: Path, data_class: str, date: str,

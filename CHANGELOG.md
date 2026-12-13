@@ -5,6 +5,28 @@ All notable changes to lacrel are listed here. The format follows
 [Semantic Versioning](https://semver.org/). A change to the bytes of a sealed
 package (the golden fixtures) is a format change.
 
+## [0.1.0a4] - 2026-12-13
+
+### Added
+
+- `lacrel map STORE --mappings DIR --name NAME --data-class TEXT` prints the
+  control index a package would hold (`index.md`, or `index.json` with
+  `--json`) and writes nothing.
+- `package --mappings DIR` seals `index.md` and `index.json` in the package,
+  inside `manifest.json`. The index lists every control with the events
+  that are evidence for it (0 when none matched), every run, the refused
+  and escalated calls, and the events no rule matched.
+- Starter control mappings in `examples/mappings/` (SOC 2, HIPAA, NIST AI
+  RMF, Texas TRAIGA), all marked illustrative.
+
+### Changed
+
+- **Mapping files are TOML** (`*.toml`), read with Python's built-in
+  `tomllib`, so no new dependency. A rule matches events by `source`,
+  `action`, `verdict`, or `target`. A mappings folder that still holds
+  `*.yaml` files is an error, as is any unknown key or value. Packages
+  without `--mappings` are unchanged.
+
 ## [0.1.0a3] - 2026-12-09
 
 ### Changed
@@ -61,6 +83,7 @@ First pre-release.
   pushed `v*` tag on `main` publishes it to TestPyPI, then to PyPI, through
   trusted publishing with PEP 740 attestations.
 
+[0.1.0a4]: https://github.com/hiserra/lacrel/compare/v0.1.0a3...v0.1.0a4
 [0.1.0a3]: https://github.com/hiserra/lacrel/compare/v0.1.0a2...v0.1.0a3
 [0.1.0a2]: https://github.com/hiserra/lacrel/compare/v0.1.0a1...v0.1.0a2
 [0.1.0a1]: https://github.com/hiserra/lacrel/releases/tag/v0.1.0a1

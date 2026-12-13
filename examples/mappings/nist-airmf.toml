@@ -1,0 +1,15 @@
+# Illustrative starter skeleton. The control wording has NOT been checked
+# against the primary source; check it before relying on this file.
+# Not legal advice.
+framework = "NIST AI Risk Management Framework functions"
+status = "illustrative"
+
+[[rules]]
+id = "monitored-calls"
+when = { action = ["model call", "tool call"] }
+controls = [{ id = "MEASURE", title = "Measure" }]
+
+[[rules]]
+id = "policy-verdicts"
+when = { verdict = ["deny", "escalate"] }
+controls = [{ id = "GOVERN", title = "Govern" }]

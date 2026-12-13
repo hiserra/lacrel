@@ -1,0 +1,10 @@
+# Illustrative starter skeleton. The control wording has NOT been checked
+# against the primary source; check it before relying on this file.
+# Not legal advice.
+framework = "HIPAA Security Rule technical safeguards"
+status = "illustrative"
+
+[[rules]]
+id = "audit-record"
+when = { action = ["model call", "tool call", "policy verdict"] }
+controls = [{ id = "164.312(b)", title = "Audit controls" }]

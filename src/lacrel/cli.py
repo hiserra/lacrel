@@ -1,4 +1,4 @@
-"""Command line: lacrel collect | package."""
+"""Command line: lacrel collect | package | map."""
 import os
 import shutil
 from datetime import UTC, datetime
@@ -6,10 +6,10 @@ from pathlib import Path
 
 import click
 
-from . import __version__
+from . import __version__, canonical, index, mapping
 from .collectors import agentgateway
 from .errors import EvidenceError
-from .package import build
+from .package import build, check_name
 from .scrub import Scrubber
 from .store import Store
 
@@ -107,6 +107,28 @@ def package(store, name, out, data_class, date, mappings, signer_identity, signe
             shutil.rmtree(pkg)
             raise
     click.echo(str(pkg))
+
+
+@cli.command("map")
+@click.argument("store", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--mappings", type=click.Path(exists=True, file_okay=False, path_type=Path),
+              required=True, help="Directory of control-mapping *.toml files.")
+@click.option("--name", required=True, help="Package name, as you will give it to package.")
+@click.option("--data-class", required=True, help="Data class, as you will give it to package.")
+@click.option("--json", "as_json", is_flag=True, help="Print index.json instead of index.md.")
+def map_(store, mappings, name, data_class, as_json):
+    """Print the control index that package --mappings would seal. Writes nothing."""
+    check_name(name, data_class)
+    partition = Store(store).partition()
+    if partition is None:
+        raise EvidenceError(f"store {store} has no partition.json; run collect into it first")
+    events = sorted((e for e, _ in Store(store).events()), key=lambda e: e.sort_key())
+    if not events:
+        raise EvidenceError(f"store {store} has no events")
+    idx = index.build(events, mapping.load(mappings), name=name, data_class=data_class,
+                      partition=partition)
+    out = canonical.event_line(idx) if as_json else index.render_md(idx)
+    click.echo(out, nl=False)  # bytes go out unchanged
 
 
 def main():
