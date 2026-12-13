@@ -21,3 +21,17 @@ def test_logging_example_sets_each_field_once():
 def test_collector_keeps_every_example_field():
     from lacrel.collectors.agentgateway import KEEP_ATTRS
     assert set(FIELDS) <= KEEP_ATTRS
+
+
+def test_starter_mappings_load_and_map_every_event(tmp_path):
+    from lacrel import index, mapping
+    from lacrel.collectors import agentgateway as agw
+    from lacrel.scrub import Scrubber
+    from gateway_db import make_db
+
+    maps = mapping.load(Path(__file__).parents[1] / "examples" / "mappings")
+    assert len(maps) == 4 and {m.status for m in maps} == {"illustrative"}
+    pairs, _, _ = agw.read_db(make_db(tmp_path / "log.db"), Scrubber.default(), "north")
+    events = sorted((e for e, _ in pairs), key=lambda e: e.sort_key())
+    idx = index.build(events, maps, name="x", data_class="d", partition={"tenant": "north"})
+    assert idx["unmapped_event_ids"] == []

@@ -1,4 +1,4 @@
-"""Command line: lacrel collect | package."""
+"""Command line: lacrel collect | package | map."""
 import os
 import shutil
 from datetime import UTC, datetime
@@ -6,10 +6,10 @@ from pathlib import Path
 
 import click
 
-from . import __version__
+from . import __version__, canonical, index, mapping
 from .collectors import agentgateway
-from .errors import EvidenceError
-from .package import build
+from .errors import EvidenceError, printable
+from .package import build, check_name
 from .scrub import Scrubber
 from .store import Store
 
@@ -20,7 +20,7 @@ class _DataError(click.ClickException):
     exit_code = 1
 
     def show(self, file=None):
-        click.echo(f"error: {self.message}", err=True)
+        click.echo(f"error: {printable(self.message)}", err=True)
 
 
 class _Group(click.Group):
@@ -85,7 +85,7 @@ def _default_date() -> str:
 @click.option("--data-class", required=True, help="Stated in README.txt, e.g. fictional-demo.")
 @click.option("--date", help="Seal date YYYYMMDD. Default: SOURCE_DATE_EPOCH, else today (UTC).")
 @click.option("--mappings", type=click.Path(exists=True, file_okay=False, path_type=Path),
-              help="Directory of control-mapping *.yaml files to include.")
+              help="Directory of control-mapping *.toml files; adds index.md and index.json.")
 @click.option("--signer-identity", help="Signer identity named in README.txt.")
 @click.option("--signer-issuer", help="OIDC issuer URL named in README.txt.")
 @click.option("--sign", is_flag=True, help="Sign manifest.json with sigstore (network).")
@@ -107,6 +107,28 @@ def package(store, name, out, data_class, date, mappings, signer_identity, signe
             shutil.rmtree(pkg)
             raise
     click.echo(str(pkg))
+
+
+@cli.command("map")
+@click.argument("store", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--mappings", type=click.Path(exists=True, file_okay=False, path_type=Path),
+              required=True, help="Directory of control-mapping *.toml files.")
+@click.option("--name", required=True, help="Package name, as you will give it to package.")
+@click.option("--data-class", required=True, help="Data class, as you will give it to package.")
+@click.option("--json", "as_json", is_flag=True, help="Print index.json instead of index.md.")
+def map_(store, mappings, name, data_class, as_json):
+    """Print the control index that package --mappings would seal. Writes nothing."""
+    check_name(name, data_class)
+    partition = Store(store).partition()
+    if partition is None:
+        raise EvidenceError(f"store {store} has no partition.json; run collect into it first")
+    events = sorted((e for e, _ in Store(store).events()), key=lambda e: e.sort_key())
+    if not events:
+        raise EvidenceError(f"store {store} has no events")
+    idx = index.build(events, mapping.load(mappings), name=name, data_class=data_class,
+                      partition=partition)
+    out = canonical.event_line(idx) if as_json else index.render_md(idx)
+    click.echo(out, nl=False)  # bytes go out unchanged
 
 
 def main():

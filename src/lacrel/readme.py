@@ -69,7 +69,9 @@ def render(*, name, date, tip, data_class, events, has_mappings, signer, partiti
         signature_line = ""
         signature_step = ("this package is unsigned. Steps 1 and 2 show it is\n"
                           "   internally consistent, not who sealed it or when.")
-    mappings_line = ("  mappings/      the control mappings supplied at package time\n"
+    mappings_line = ("  mappings/      the control mappings used to build the index\n"
+                     "  index.md       which controls each event is evidence for, in plain text\n"
+                     "  index.json     the same index, for programs\n"
                      if has_mappings else "")
     return TEMPLATE.format(
         name=name, events=len(events), runs=runs,

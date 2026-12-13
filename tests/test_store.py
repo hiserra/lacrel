@@ -88,3 +88,19 @@ def test_store_in_use_is_refused_and_untouched(tmp_path):
         os.close(fd)
     assert snapshot(root) == {}
     assert Store(root).add(north, NORTH) > 0  # free again
+
+
+def test_partition_that_is_not_an_object_is_a_store_error(tmp_path):
+    (tmp_path / "s").mkdir()
+    (tmp_path / "s" / "partition.json").write_bytes(b"[]\n")
+    with pytest.raises(EvidenceError, match="partition.json is not a JSON object"):
+        Store(tmp_path / "s").partition()
+
+
+def test_duplicate_event_line_is_a_store_error(tmp_path):
+    store = Store(tmp_path / "n")
+    store.add(pairs(tmp_path, "north"), NORTH)
+    first = store.events_path.read_bytes().splitlines(keepends=True)[0]
+    store.events_path.write_bytes(store.events_path.read_bytes() + first)
+    with pytest.raises(EvidenceError, match="duplicate event"):
+        store.events()

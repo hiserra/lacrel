@@ -1,0 +1,9 @@
+# Illustrative starter skeleton. Awaiting counsel review; do not use it
+# with customers before that. Not legal advice.
+framework = "Texas TRAIGA (Bus. & Com. Code ch. 552) duties"
+status = "illustrative"
+
+[[rules]]
+id = "governance-docs"
+when = { action = ["model call", "tool call", "policy verdict"] }
+controls = [{ id = "ch. 552 (illustrative)", title = "Governance documentation; awaiting counsel review" }]

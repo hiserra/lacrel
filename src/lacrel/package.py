@@ -5,24 +5,28 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from . import chain, manifest, readme, trace
+from . import canonical, chain, index, manifest, mapping, readme, trace
 from .errors import EvidenceError
 from .store import Store
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
 
 
-def _check_args(name, date, data_class):
+def check_name(name: str, data_class: str) -> None:
     if not NAME.match(name):
         raise EvidenceError(f"bad --name {name!r}: use lowercase letters, digits, and '-'")
+    if not data_class.strip() or "\n" in data_class:
+        raise EvidenceError("--data-class must be one non-empty line")
+
+
+def _check_args(name, date, data_class):
+    check_name(name, data_class)
     try:
         if not re.fullmatch(r"\d{8}", date):
             raise ValueError
         datetime.strptime(date, "%Y%m%d")
     except ValueError:
         raise EvidenceError(f"bad --date {date!r}: use YYYYMMDD") from None
-    if not data_class.strip() or "\n" in data_class:
-        raise EvidenceError("--data-class must be one non-empty line")
 
 
 def build(store: Path, *, name: str, out: Path, data_class: str, date: str,
@@ -38,6 +42,8 @@ def build(store: Path, *, name: str, out: Path, data_class: str, date: str,
     pairs.sort(key=lambda p: p[0].sort_key())
     events = [e for e, _ in pairs]
     lines = [line for _, line in pairs]
+    # Checked before any work, so a bad mapping file leaves nothing behind.
+    maps = mapping.load(mappings) if mappings is not None else []
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -54,18 +60,16 @@ def build(store: Path, *, name: str, out: Path, data_class: str, date: str,
         entries, tip = chain.build(lines)
         (staging / "chain.jsonl").write_bytes(b"".join(entries))
         trace.write(staging, events, data_class)
-        has_mappings = False
         if mappings is not None:
-            yamls = sorted(Path(mappings).glob("*.yaml"))
-            if not yamls:
-                raise EvidenceError(f"no *.yaml files in {mappings}")
             (staging / "mappings").mkdir()
-            for y in yamls:
-                (staging / "mappings" / y.name).write_bytes(y.read_bytes())
-            has_mappings = True
+            for m in maps:
+                (staging / "mappings" / m.file).write_bytes(m.source)
+            idx = index.build(events, maps, name=name, data_class=data_class, partition=partition)
+            (staging / "index.json").write_bytes(canonical.event_line(idx))
+            (staging / "index.md").write_bytes(index.render_md(idx))
         (staging / "README.txt").write_bytes(readme.render(
             name=name, date=date, tip=tip, data_class=data_class, events=events,
-            has_mappings=has_mappings, signer=signer, partition=partition))
+            has_mappings=mappings is not None, signer=signer, partition=partition))
         manifest.write(staging, package=name, chain_tip=tip, event_count=len(events))
 
         target = out / f"{name}-{date}-{tip[:8]}"

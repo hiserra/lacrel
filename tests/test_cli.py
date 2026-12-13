@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -195,3 +196,48 @@ def test_cursor_stays_out_of_the_package(tmp_path, db):
         "--data-class", "fictional-demo", "--date", "20261123")
     [pkg] = (tmp_path / "out").iterdir()
     assert not list(pkg.rglob("cursor.json"))
+
+
+MAPPINGS = Path(__file__).parent / "fixtures" / "mappings"
+MAPPED = next((Path(__file__).parent / "golden" / "mapped").iterdir())
+
+
+def map_args(store, *extra):
+    return ("map", store, "--mappings", MAPPINGS, "--name", "longhorn-m1",
+            "--data-class", "fictional-demo", *extra)
+
+
+def test_map_prints_the_index_package_would_seal(tmp_path, db):
+    collect(db, tmp_path / "s", "--tenant", "north")
+    r = CliRunner().invoke(cli, [str(a) for a in map_args(tmp_path / "s")])
+    assert r.exit_code == 0, r.output
+    assert r.stdout_bytes == (MAPPED / "index.md").read_bytes()
+    r = CliRunner().invoke(cli, [str(a) for a in map_args(tmp_path / "s", "--json")])
+    assert r.exit_code == 0, r.output
+    assert r.stdout_bytes == (MAPPED / "index.json").read_bytes()
+
+
+def test_map_bad_mapping_exits_1(tmp_path, db):
+    collect(db, tmp_path / "s", "--tenant", "north")
+    maps = tmp_path / "maps"
+    maps.mkdir()
+    (maps / "bad.toml").write_text('framework = "F"\n')
+    r = run("map", tmp_path / "s", "--mappings", maps, "--name", "x", "--data-class", "d")
+    assert r.exit_code == 1
+    assert r.output.startswith("error: bad.toml") and r.output.count("\n") == 1
+
+
+def test_map_store_without_partition_exits_1(tmp_path):
+    (tmp_path / "s").mkdir()
+    r = run(*map_args(tmp_path / "s"))
+    assert r.exit_code == 1 and "partition" in r.output
+
+
+def test_error_text_cannot_drive_the_terminal(tmp_path, db):
+    collect(db, tmp_path / "s", "--tenant", "north")
+    maps = tmp_path / "maps"
+    maps.mkdir()
+    (maps / "bad\x1b[31m.toml").write_text('framework = "F"\n')
+    r = run("map", tmp_path / "s", "--mappings", maps, "--name", "x", "--data-class", "d")
+    assert r.exit_code == 1
+    assert "\x1b" not in r.output and "bad�[31m.toml" in r.output

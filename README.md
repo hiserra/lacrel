@@ -3,10 +3,11 @@
 Seal AI agent run records into a dated, hash-chained, signed evidence package
 that a reviewer can check offline, without an account or a license.
 
-Status: pre-release (milestone M1). `collect` reads the
-[agentgateway](https://agentgateway.dev) request log and `package` seals it.
-Control mapping (`map`) and the standalone Go verifier come next. The package
-format is pinned by golden fixtures in `tests/golden/`.
+Status: pre-release (milestone M2). `collect` reads the
+[agentgateway](https://agentgateway.dev) request log, `package` seals it, and
+`map` tags each event with the controls it is evidence for. Content digests
+and the standalone Go verifier come next. The package format is pinned by
+golden fixtures in `tests/golden/`.
 
 ## Install
 
@@ -59,12 +60,31 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
    `--allow-payload-rows` if that is intended. lacrel never reads the bodies,
    and each raw record shows whether one was captured.
 
-3. Seal a package, one per store:
+3. Optional: tag events with controls. A mapping file (TOML) names a
+   framework and rules; each rule matches events by `source`, `action`,
+   `verdict`, or `target` (glob) and lists the controls they are evidence
+   for. Starter files for SOC 2, HIPAA, NIST AI RMF, and Texas TRAIGA are in
+   [`examples/mappings/`](https://github.com/hiserra/lacrel/tree/main/examples/mappings). They are illustrative: check
+   the control wording against the primary source before you rely on them.
+   Preview the index a package would hold:
+
+   ```bash
+   lacrel map stores/north --mappings examples/mappings \
+     --name clinic-demo --data-class "fictional demo data"
+   ```
+
+   `map` prints `index.md` (add `--json` for `index.json`) and writes
+   nothing.
+
+4. Seal a package, one per store:
 
    ```bash
    lacrel package stores/north --name clinic-demo --out out/ \
-     --data-class "fictional demo data" --date 20261123
+     --data-class "fictional demo data" --date 20261123 \
+     --mappings examples/mappings
    ```
+
+   Without `--mappings`, the package has no `index.md` or `index.json`.
 
    The output folder is `<name>-<YYYYMMDD>-<first 8 hex of the chain tip>`.
    Its `README.txt` names the tenant, says how many events carry prompt and
@@ -89,7 +109,9 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
   events.jsonl         one RFC 8785 canonical JSON event per line, ordered
   chain.jsonl          H(0)=SHA256("agent-evidence-v0"); H(n)=SHA256(hex(H(n-1)) || line n)
   raw/                 scrubbed, allowlisted gateway log rows and TRACE trust records
-  mappings/            control mappings, if supplied
+  mappings/            control mappings (TOML), if supplied
+  index.md             which controls each event is evidence for, if mapped
+  index.json           the same index for programs, if mapped
   manifest.json        SHA-256 and size of every other file
   signature.bundle     optional Sigstore bundle over manifest.json (public Rekor)
 ```
