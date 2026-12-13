@@ -104,20 +104,46 @@ def test_manifest_check_catches_edit_and_extra_file(tmp_path):
     assert any("extra.txt" in p for p in problems)
 
 
-@pytest.mark.skipif(shutil.which("find") is None, reason="needs POSIX find")
-def test_readme_file_check_lists_a_nested_file_with_an_excluded_name(tmp_path):
-    # The README's "nothing added" check skips manifest.json and
-    # signature.bundle only in the top folder; the same name deeper down is
-    # an added file and must show up.
+DETACHED = ("signature.bundle", "signature.json", "notary-receipt.json")
+
+
+def test_detached_signature_files_sit_outside_the_manifest(tmp_path):
+    # A signer or witness adds these after sealing; they must not break the
+    # manifest, and rewriting the manifest must not pick them up.
+    from lacrel import manifest
+
     pkg = make_package(tmp_path)
-    (pkg / "raw" / "signature.bundle").write_text("forged\n")
-    text = (pkg / "README.txt").read_text(encoding="utf-8")
-    find_cmd = next(line for line in text.splitlines() if "find . -type f" in line)
-    find_cmd = find_cmd.strip().removeprefix("<(").split(" | ")[0]
+    for name in DETACHED:
+        (pkg / name).write_text('{"spec":"lacrel-signature-v1"}\n', encoding="utf-8")
+    assert manifest_problems(pkg) == []
+    m = json.loads((pkg / "manifest.json").read_bytes())
+    manifest.write(pkg, package=m["package"], chain_tip=m["chain_tip"], event_count=m["event_count"])
+    rewritten = json.loads((pkg / "manifest.json").read_bytes())
+    assert rewritten == m
+
+
+@pytest.mark.skipif(shutil.which("find") is None, reason="needs POSIX find")
+def test_readme_file_check_skips_detached_files_only_in_the_top_folder(tmp_path):
+    # The same names deeper down are added files and must show up.
+    pkg = make_package(tmp_path)
+    for name in DETACHED:
+        (pkg / name).write_text("detached\n")
+        (pkg / "raw" / name).write_text("forged\n")
+    # Join shell line continuations, as the shell does.
+    text = (pkg / "README.txt").read_text(encoding="utf-8").replace("\\\n", " ")
+    find_cmd = text[text.index("find . -type f"):].split(" | ")[0]
     listed = subprocess.run(find_cmd, shell=True, cwd=pkg, check=True,
                             capture_output=True, text=True).stdout.split()
-    assert "./raw/signature.bundle" in listed
+    for name in DETACHED:
+        assert f"./raw/{name}" in listed
+        assert f"./{name}" not in listed
     assert "./manifest.json" not in listed
+
+
+def test_readme_says_detached_files_are_not_sealed(tmp_path):
+    text = (make_package(tmp_path) / "README.txt").read_text(encoding="utf-8")
+    assert "signature.json or notary-receipt.json" in text
+    assert "not covered by steps 1-3" in text
 
 
 def test_mappings_are_copied_and_listed(tmp_path):

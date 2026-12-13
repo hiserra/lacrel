@@ -23,7 +23,8 @@ How to verify (no account, no license, standard tools)
    Every line must print OK. Then check nothing was added (bash or zsh;
    must print nothing):
    diff <(jq -r '.files | keys[]' manifest.json | sort) \\
-        <(find . -type f ! -path ./manifest.json ! -path ./signature.bundle | sed 's|^\\./||' | sort)
+        <(find . -type f ! -path ./manifest.json ! -path ./signature.bundle \\
+            ! -path ./signature.json ! -path ./notary-receipt.json | sed 's|^\\./||' | sort)
 2. Hash chain - H(0)=SHA256("agent-evidence-v0");
    H(n)=SHA256(hex(H(n-1)) || line n of events.jsonl without its newline).
    With Python 3 installed, from inside this folder paste these lines
@@ -44,6 +45,11 @@ for i, line in enumerate(events, 1):
 print("CHAIN OK")
 PY
 3. Signature - {signature_step}
+4. Detached signatures - a signature.json or notary-receipt.json beside
+   manifest.json is added by a signer or witness after sealing, so it is
+   not in manifest.json and not covered by steps 1-3. Check it against
+   that signer's published keys; to learn whether one was removed, ask the
+   signer for its own record of this package.
 
 Seal date: {date}
 Chain tip: {tip}

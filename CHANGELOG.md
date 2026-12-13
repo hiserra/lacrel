@@ -5,6 +5,19 @@ All notable changes to lacrel are listed here. The format follows
 [Semantic Versioning](https://semver.org/). A change to the bytes of a sealed
 package (the golden fixtures) is a format change.
 
+## [Unreleased]
+
+### Changed
+
+- **Package format:** `manifest.json` again leaves out a top-folder
+  `signature.json` and `notary-receipt.json`, so a signer or witness can add
+  a detached signature or receipt after sealing without changing the
+  package. The same names in a subfolder are still hashed. `README.txt`
+  skips them in its "nothing added" check and has a new step 4 that says
+  they are not covered by the package's own checks. Regenerated
+  `tests/golden/`. These two slots were reserved in 0.1.0a3 development and
+  removed before release.
+
 ## [0.1.0a4] - 2026-12-13
 
 ### Added

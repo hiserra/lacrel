@@ -91,9 +91,14 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
    response digests (none, with metadata-only logging), and explains how to
    check the package with `jq`, `sha256sum`, and `python3`.
 
-   Leave packages of confidential or regulated workloads unsigned for now. A
-   private signing option (a KMS key and an RFC 3161 timestamp, no public log)
-   is planned.
+   Leave packages of confidential or regulated workloads unsigned at seal
+   time. A signer or witness can add a detached `signature.json` or
+   `notary-receipt.json` (a private KMS signature and an RFC 3161 timestamp,
+   no public log) beside `manifest.json` later. `manifest.json` leaves out
+   those two names in the top folder, so adding one does not change the
+   sealed package. For the same reason the package cannot show that one was
+   removed: the signer's own record of the package shows that. lacrel does
+   not write or check these files yet; `lacrel-verify` is planned.
 
    For public or non-confidential artifacts, install `lacrel[sigstore]` and add
    `--sign --signer-identity ID --signer-issuer URL` to sign `manifest.json`
@@ -114,6 +119,8 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
   index.json           the same index for programs, if mapped
   manifest.json        SHA-256 and size of every other file
   signature.bundle     optional Sigstore bundle over manifest.json (public Rekor)
+  signature.json       optional detached signature, added after sealing
+  notary-receipt.json  optional witness receipt, added after sealing
 ```
 
 The same input always gives the same bytes. A change to the golden fixtures
