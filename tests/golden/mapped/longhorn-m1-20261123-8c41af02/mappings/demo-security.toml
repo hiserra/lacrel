@@ -1,0 +1,12 @@
+framework = "Demo Security Framework"
+status = "illustrative"
+
+[[rules]]
+id = "every-call-logged"
+when = { action = "model call" }
+controls = [{ id = "DS-1", title = "Every model call is logged" }]
+
+[[rules]]
+id = "refusals"
+when = { verdict = "deny" }
+controls = [{ id = "DS-2", title = "Refused calls are recorded with a reason" }]

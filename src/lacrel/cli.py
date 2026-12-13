@@ -85,7 +85,7 @@ def _default_date() -> str:
 @click.option("--data-class", required=True, help="Stated in README.txt, e.g. fictional-demo.")
 @click.option("--date", help="Seal date YYYYMMDD. Default: SOURCE_DATE_EPOCH, else today (UTC).")
 @click.option("--mappings", type=click.Path(exists=True, file_okay=False, path_type=Path),
-              help="Directory of control-mapping *.yaml files to include.")
+              help="Directory of control-mapping *.toml files; adds index.md and index.json.")
 @click.option("--signer-identity", help="Signer identity named in README.txt.")
 @click.option("--signer-issuer", help="OIDC issuer URL named in README.txt.")
 @click.option("--sign", is_flag=True, help="Sign manifest.json with sigstore (network).")

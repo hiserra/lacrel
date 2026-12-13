@@ -1,0 +1,12 @@
+framework = "Demo Privacy Framework"
+status = "checked"
+
+[[rules]]
+id = "south-model-blocked"
+when = { verdict = "deny", target = "south-*" }
+controls = [{ id = "DP-1", title = "Cross-tenant model use is refused" }]
+
+[[rules]]
+id = "tool-calls"
+when = { action = "tool call" }
+controls = [{ id = "DP-2", title = "Tool calls are logged" }]

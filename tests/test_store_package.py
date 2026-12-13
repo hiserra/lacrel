@@ -19,6 +19,9 @@ from helpers import manifest_problems, replay
 GOLDEN = Path(__file__).parent / "golden"
 ARGS = dict(name="longhorn-m1", data_class="fictional-demo", date="20261123")
 PARTITIONS = {"north": "north", "south": "south", "untenanted": None}
+MAPPINGS = Path(__file__).parent / "fixtures" / "mappings"
+# Golden label -> (tenant, mappings folder or None).
+GOLDEN_CASES = {**{k: (v, None) for k, v in PARTITIONS.items()}, "mapped": ("north", MAPPINGS)}
 # Packages name the lacrel version that built them. Pin it here so a release
 # (a version bump) does not change the golden bytes; only a format change may.
 GOLDEN_VERSION = "0.0.0+golden"
@@ -36,12 +39,12 @@ def collect(store_dir, tenant="north"):
     return Store(store_dir).add(pairs, {"source": "agentgateway", "tenant": tenant})
 
 
-def make_package(tmp_path, tenant="north", sub="a"):
+def make_package(tmp_path, tenant="north", sub="a", mappings=None):
     store = tmp_path / sub / "store"
     collect(store, tenant)
     out = tmp_path / sub / "out"
     out.mkdir()
-    return build(store, out=out, **ARGS)
+    return build(store, out=out, mappings=mappings, **ARGS)
 
 
 def tree(root):
@@ -118,18 +121,27 @@ def test_readme_file_check_lists_a_nested_file_with_an_excluded_name(tmp_path):
 
 
 def test_mappings_are_copied_and_listed(tmp_path):
-    store = tmp_path / "store"
-    collect(store)
+    pkg = make_package(tmp_path, mappings=MAPPINGS)
+    files = tree(pkg)
+    for rel in ("mappings/demo-privacy.toml", "mappings/demo-security.toml", "index.md", "index.json"):
+        assert rel in files
+        assert rel in json.loads((pkg / "manifest.json").read_bytes())["files"]
+    assert json.loads((pkg / "index.json").read_bytes())["controls"][0]["control"] == "DP-1"
+    assert "index.md       which controls each event is evidence for" in (pkg / "README.txt").read_text()
+
+
+def test_unmapped_package_has_no_index(tmp_path):
+    files = tree(make_package(tmp_path))
+    assert "index.md" not in files and "index.json" not in files
+
+
+def test_bad_mapping_leaves_no_package(tmp_path):
     maps = tmp_path / "maps"
     maps.mkdir()
-    (maps / "soc2-security.yaml").write_text("framework: illustrative\n")
-    (maps / "notes.txt").write_text("ignored\n")
-    out = tmp_path / "out"
-    out.mkdir()
-    pkg = build(store, name="x", out=out, data_class="fictional-demo", date="20261123",
-                mappings=maps)
-    assert tree(pkg).count("mappings/soc2-security.yaml") == 1
-    assert "mappings/notes.txt" not in tree(pkg)
+    (maps / "bad.toml").write_text('framework = "F"\nstatus = "illustrative"\nrules = []\n')
+    with pytest.raises(EvidenceError, match="bad.toml"):
+        make_package(tmp_path, mappings=maps)
+    assert list((tmp_path / "a" / "out").iterdir()) == []
 
 
 def test_existing_target_is_an_error(tmp_path):
@@ -167,9 +179,10 @@ def test_two_runs_are_byte_identical(tmp_path):
     assert mismatch == [] and errors == []
 
 
-@pytest.mark.parametrize("label", sorted(PARTITIONS))
+@pytest.mark.parametrize("label", sorted(GOLDEN_CASES))
 def test_golden(tmp_path, label):
-    pkg = make_package(tmp_path, PARTITIONS[label])
+    tenant, mappings = GOLDEN_CASES[label]
+    pkg = make_package(tmp_path, tenant, mappings=mappings)
     golden_parent = GOLDEN / label
     if os.environ.get("UPDATE_GOLDEN") == "1":
         shutil.rmtree(golden_parent, ignore_errors=True)
