@@ -3,10 +3,11 @@
 Seal AI agent run records into a dated, hash-chained, signed evidence package
 that a reviewer can check offline, without an account or a license.
 
-Status: pre-release (milestone M1). `collect` reads the
-[agentgateway](https://agentgateway.dev) request log and `package` seals it.
-Control mapping (`map`) and the standalone Go verifier come next. The package
-format is pinned by golden fixtures in `tests/golden/`.
+Status: pre-release (milestone M2). `collect` reads the
+[agentgateway](https://agentgateway.dev) request log, `package` seals it, and
+`map` tags each event with the controls it is evidence for. Content digests
+and the standalone Go verifier come next. The package format is pinned by
+golden fixtures in `tests/golden/`.
 
 ## Install
 
@@ -63,7 +64,7 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
    framework and rules; each rule matches events by `source`, `action`,
    `verdict`, or `target` (glob) and lists the controls they are evidence
    for. Starter files for SOC 2, HIPAA, NIST AI RMF, and Texas TRAIGA are in
-   [`examples/mappings/`](examples/mappings/). They are illustrative: check
+   [`examples/mappings/`](https://github.com/hiserra/lacrel/tree/main/examples/mappings). They are illustrative: check
    the control wording against the primary source before you rely on them.
    Preview the index a package would hold:
 

@@ -52,14 +52,8 @@ def test_index_is_canonical_json(north):
     assert first == canonical.event_line(index.build(north, maps, **ARGS))
 
 
-def test_markdown_escapes_event_text():
-    e = make_event(run_id="r|1\n[x](http://e.invalid)", target="<b>m</b>", verdict="deny")
-    text = index.render_md(index.build([e], mapping.load(FIXTURES), **ARGS)).decode("utf-8")
-    runs = text.split("## Runs\n\n", 1)[1].split("\n\n", 1)[0].splitlines()
-    assert len(runs) == 3  # header, separator, one data row
-    assert "\\|" in runs[2] and "\\[x\\]" in runs[2]
-    assert "\\<b\\>" in text
-    assert "<b>" not in text and "](http" not in text.replace("\\](http", "")
+def test_mapping_text_is_escaped():
+    assert index.md("~~x~~ &amp; [a](b) | #1\x1b") == "\\~\\~x\\~\\~ \\&amp; \\[a\\](b) \\| \\#1\ufffd"
 
 
 def test_markdown_none_sections():
@@ -69,3 +63,31 @@ def test_markdown_none_sections():
     assert "## Events with no mapped control\n\nNone." in text
     assert text.endswith("\n") and not text.endswith("\n\n")
     assert "Events: 1 across 1 run, " in text
+
+
+def test_event_text_is_shown_as_code():
+    e = make_event(run_id="r|1\n[x](http://e.invalid)", target="~~struck~~",
+                   policy_ref="&lt;b&gt; www.e.invalid `tick`", verdict="deny")
+    text = index.render_md(index.build([e], mapping.load(FIXTURES), **ARGS)).decode("utf-8")
+    runs = text.split("## Runs\n\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert len(runs) == 3
+    assert runs[2].startswith("| `r\\|1 [x](http://e.invalid)` |")
+    refused = text.split("## Refused and escalated calls\n\n", 1)[1].split("\n\n", 1)[0].splitlines()
+    assert refused == ["- 2026-11-25T22:43:14Z deny `~~struck~~`: "
+                       "`` &lt;b&gt; www.e.invalid `tick` `` (run `r|1 [x](http://e.invalid)`)"]
+
+
+def test_control_characters_are_replaced():
+    e = make_event(target="a\x1b[8mb", policy_ref="p\x00q\u202eR\x7f", verdict="deny")
+    text = index.render_md(index.build([e], mapping.load(FIXTURES), **ARGS)).decode("utf-8")
+    for ch in ("\x1b", "\x00", "\u202e", "\x7f"):
+        assert ch not in text
+    assert "`a\ufffd[8mb`" in text and "`p\ufffdq\ufffdR\ufffd`" in text
+
+
+def test_index_states_digest_coverage(north):
+    idx = index.build(north, mapping.load(FIXTURES), **ARGS)
+    assert (idx["input_digest_count"], idx["output_digest_count"]) == (0, 0)
+    text = index.render_md(idx).decode("utf-8")
+    assert "Digest coverage: input digests: 0 of 3 events; output digests: 0 of 3\n" in text
+    assert "the event IDs are in index.json" in text

@@ -110,8 +110,22 @@ def _load_one(path: Path) -> Mapping:
         return Mapping.model_validate({**data, "file": path.name})
     except ValidationError as exc:
         err = exc.errors()[0]
-        where = ".".join(str(p) for p in err["loc"])
-        raise EvidenceError(f"{path.name}: {where}: {err['msg']}") from exc
+        raise EvidenceError(": ".join([path.name, *_where(data, list(err["loc"])),
+                                       err["msg"].removeprefix("Value error, ")])) from exc
+
+
+def _where(data: dict, loc: list) -> list[str]:
+    """Where an error is, naming a rule by its id (else its 1-based number)."""
+    where = []
+    if len(loc) >= 2 and loc[0] == "rules" and isinstance(loc[1], int):
+        rules = data.get("rules")
+        rule = rules[loc[1]] if isinstance(rules, list) and loc[1] < len(rules) else None
+        rule_id = rule.get("id") if isinstance(rule, dict) else None
+        where.append(f"rule {rule_id!r}" if isinstance(rule_id, str) else f"rule {loc[1] + 1}")
+        loc = loc[2:]
+    if loc:
+        where.append(".".join(str(p) for p in loc))
+    return where
 
 
 def load(directory: Path) -> list[Mapping]:

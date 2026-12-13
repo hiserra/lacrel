@@ -73,11 +73,13 @@ def test_rule_matching(tmp_path):
 
 
 def test_unknown_action_value_is_rejected(tmp_path):
-    bad = GOOD.replace('"model call"', '"model-call"')
+    bad = GOOD + '\n[[rules]]\nid = "second-rule"\nwhen = { action = "model-call" }\n' \
+        'controls = [{ id = "C-2", title = "T2" }]\n'
     with pytest.raises(EvidenceError) as exc:
         load(write(tmp_path, "typo.toml", bad))
     msg = str(exc.value)
-    assert "typo.toml" in msg and "model-call" in msg and "model call" in msg
+    assert msg.startswith("typo.toml: rule 'second-rule': when.action: unknown action 'model-call'")
+    assert "model call" in msg and "Value error" not in msg
 
 
 def test_unknown_key_is_rejected(tmp_path):
@@ -93,7 +95,7 @@ def test_empty_when_is_rejected(tmp_path):
 
 
 def test_duplicate_rule_id_is_rejected(tmp_path):
-    with pytest.raises(EvidenceError, match="r1"):
+    with pytest.raises(EvidenceError, match=r"^dup\.toml: rule id 'r1' appears more than once$"):
         load(write(tmp_path, "dup.toml", GOOD + '\n[[rules]]\nid = "r1"\nwhen = { verdict = "deny" }\n'
                    'controls = [{ id = "C-2", title = "T2" }]\n'))
 
