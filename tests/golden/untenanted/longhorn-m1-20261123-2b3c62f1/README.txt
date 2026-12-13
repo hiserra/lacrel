@@ -11,7 +11,7 @@ What is inside
   events.jsonl   every recorded agent action, one JSON record per line
   chain.jsonl    hash chain: each entry seals the entry before it
   raw/           the scrubbed source records the events point to
-  manifest.json  SHA-256 of every file in this package
+  manifest.json  SHA-256 of every file except the signature files
 
 How to verify (no account, no license, standard tools)
 1. File hashes - from inside this folder run:
@@ -40,13 +40,15 @@ for i, line in enumerate(events, 1):
     prev = h
 print("CHAIN OK")
 PY
-3. Signature - this package is unsigned. Steps 1 and 2 show it is
-   internally consistent, not who sealed it or when.
+3. Signature - no sigstore signature was added at sealing. Steps 1
+   and 2 show the package is internally consistent, not
+   who sealed it or when; step 4 covers a later signature.
 4. Detached signatures - a signature.json or notary-receipt.json beside
-   manifest.json is added by a signer or witness after sealing, so it is
-   not in manifest.json and not covered by steps 1-3. Check it against
-   that signer's published keys; to learn whether one was removed, ask the
-   signer for its own record of this package.
+   manifest.json is added after sealing, so it is not in manifest.json and
+   not covered by steps 1-3. Check signature.json with the signer's
+   published keys and notary-receipt.json with the witness's published
+   keys. To learn whether one was removed, ask that signer or witness for
+   its own record of this package.
 
 Seal date: 2026-11-23
 Chain tip: 2b3c62f190813814f76ec3aa8ef4fc63e59fbe68e13c423ab1db14c108a7cefb

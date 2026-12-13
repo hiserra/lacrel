@@ -14,7 +14,10 @@ package (the golden fixtures) is a format change.
   a detached signature or receipt after sealing without changing the
   package. The same names in a subfolder are still hashed. `README.txt`
   skips them in its "nothing added" check and has a new step 4 that says
-  they are not covered by the package's own checks. Regenerated
+  they are not covered by the package's own checks and whose keys check
+  each one. Step 3 of a package sealed without Sigstore now says no Sigstore
+  signature was added at sealing, in place of "this package is unsigned".
+  Regenerated
   `tests/golden/`. These two slots were reserved in 0.1.0a3 development and
   removed before release.
 

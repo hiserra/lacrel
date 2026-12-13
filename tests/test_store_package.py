@@ -1,5 +1,6 @@
 """collect -> store -> package, golden fixtures, determinism."""
 import filecmp
+import hashlib
 import json
 import os
 import shutil
@@ -117,9 +118,13 @@ def test_detached_signature_files_sit_outside_the_manifest(tmp_path):
         (pkg / name).write_text('{"spec":"lacrel-signature-v1"}\n', encoding="utf-8")
     assert manifest_problems(pkg) == []
     m = json.loads((pkg / "manifest.json").read_bytes())
+    # Change a listed file so the rewrite must show up, then rewrite.
+    (pkg / "README.txt").write_bytes(b"changed\n")
     manifest.write(pkg, package=m["package"], chain_tip=m["chain_tip"], event_count=m["event_count"])
     rewritten = json.loads((pkg / "manifest.json").read_bytes())
-    assert rewritten == m
+    assert rewritten["files"]["README.txt"]["sha256"] == hashlib.sha256(b"changed\n").hexdigest()
+    assert set(rewritten["files"]) == set(m["files"])
+    assert not set(DETACHED) & set(rewritten["files"])
 
 
 @pytest.mark.skipif(shutil.which("find") is None, reason="needs POSIX find")
@@ -144,6 +149,12 @@ def test_readme_says_detached_files_are_not_sealed(tmp_path):
     text = (make_package(tmp_path) / "README.txt").read_text(encoding="utf-8")
     assert "signature.json or notary-receipt.json" in text
     assert "not covered by steps 1-3" in text
+    # Each file is checked with whoever issued it, not the package's signer.
+    assert "signature.json with the signer's" in text
+    assert "notary-receipt.json with the witness's" in text
+    # Step 3 is about sealing, so a signature added later does not contradict it.
+    assert "no sigstore signature was added at sealing" in text
+    assert "manifest.json  SHA-256 of every file except the signature files" in text
 
 
 def test_mappings_are_copied_and_listed(tmp_path):

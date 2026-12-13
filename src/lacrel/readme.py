@@ -15,7 +15,7 @@ What is inside
   events.jsonl   every recorded agent action, one JSON record per line
   chain.jsonl    hash chain: each entry seals the entry before it
   raw/           the scrubbed source records the events point to
-  manifest.json  SHA-256 of every file in this package
+  manifest.json  SHA-256 of every file except the signature files
 {mappings_line}{signature_line}
 How to verify (no account, no license, standard tools)
 1. File hashes - from inside this folder run:
@@ -46,10 +46,11 @@ print("CHAIN OK")
 PY
 3. Signature - {signature_step}
 4. Detached signatures - a signature.json or notary-receipt.json beside
-   manifest.json is added by a signer or witness after sealing, so it is
-   not in manifest.json and not covered by steps 1-3. Check it against
-   that signer's published keys; to learn whether one was removed, ask the
-   signer for its own record of this package.
+   manifest.json is added after sealing, so it is not in manifest.json and
+   not covered by steps 1-3. Check signature.json with the signer's
+   published keys and notary-receipt.json with the witness's published
+   keys. To learn whether one was removed, ask that signer or witness for
+   its own record of this package.
 
 Seal date: {date}
 Chain tip: {tip}
@@ -73,8 +74,9 @@ def render(*, name, date, tip, data_class, events, has_mappings, signer, partiti
             f"     --cert-identity {identity} --cert-oidc-issuer {issuer}")
     else:
         signature_line = ""
-        signature_step = ("this package is unsigned. Steps 1 and 2 show it is\n"
-                          "   internally consistent, not who sealed it or when.")
+        signature_step = ("no sigstore signature was added at sealing. Steps 1\n"
+                          "   and 2 show the package is internally consistent, not\n"
+                          "   who sealed it or when; step 4 covers a later signature.")
     mappings_line = ("  mappings/      the control mappings used to build the index\n"
                      "  index.md       which controls each event is evidence for, in plain text\n"
                      "  index.json     the same index, for programs\n"

@@ -117,7 +117,7 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
   mappings/            control mappings (TOML), if supplied
   index.md             which controls each event is evidence for, if mapped
   index.json           the same index for programs, if mapped
-  manifest.json        SHA-256 and size of every other file
+  manifest.json        SHA-256 and size of every file except itself and the signature files
   signature.bundle     optional Sigstore bundle over manifest.json (public Rekor)
   signature.json       optional detached signature, added after sealing
   notary-receipt.json  optional witness receipt, added after sealing
