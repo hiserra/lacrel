@@ -200,8 +200,25 @@ Verification and trust boundary for `"lineage"`:
     identity is public in Rekor permanently: sign with a role identity,
     never a personal address, and never for confidential workloads.
   - **`signature.json`, private-key signature:** no public log. A
-    canonical JSON envelope:
-    `{"spec":"lacrel-signature-v1","algorithm":"EC_SIGN_P256_SHA256","key_id":"<kid>","payload_b64":"<base64url of a canonical RFC 8785 JSON payload, under 1 KiB>","signature_b64":"<base64 signature over the exact payload_b64 bytes>","tsa_token_b64":"<base64 DER RFC 3161 TimeStampResp>"}`.
+    canonical JSON envelope with one or more signatures over the same
+    payload (hybrid signing, for example classical plus post-quantum):
+
+    ```json
+    {
+      "spec": "lacrel-signature-v1",
+      "payload_b64": "<base64url of a canonical RFC 8785 JSON payload, under 1 KiB>",
+      "signatures": [
+        {"algorithm": "EC_SIGN_P384_SHA384", "key_id": "<kid>", "signature_b64": "<over the exact payload_b64 bytes>"},
+        {"algorithm": "PQ_SIGN_ML_DSA_87", "key_id": "<kid>", "signature_b64": "<over the exact payload_b64 bytes>"}
+      ],
+      "tsa_token_b64": "<base64 DER RFC 3161 TimeStampResp>"
+    }
+    ```
+
+    Every entry in `signatures` must verify. To stop a downgrade by
+    deleting an entry, the envelope must also carry a valid signature for
+    every algorithm that has a key valid at the token's time in the
+    signer's published key list. An unknown `algorithm` fails.
     The timestamp covers the file's own envelope without `tsa_token_b64`.
     The verifier uses the token's time only after it confirms the token's
     `messageImprint` equals the SHA-256 of those bytes; a token with any
@@ -234,7 +251,9 @@ Verification and trust boundary for `"lineage"`:
   - **Open before `lacrel-verify` implements `signature.json`:** confirm
     the exact bytes the RFC 3161 token covers (this spec reads them as the
     envelope without `tsa_token_b64`, canonicalized with RFC 8785) and the
-    `purpose` payload field with the first private signer.
+    `purpose` payload field with the first private signer, and choose
+    the Go library for ML-DSA-87 verification (a new dependency needs a
+    spec change).
 - Independent witnessing (`witness.jsonl`):
   - **Threat scope:** local sealing proves content was unchanged *after*
     export, but does not stop a signer holding their own key from
@@ -374,7 +393,9 @@ skipped.
   offline, in order: the RFC 3161 token chain against `--tsa-root`; the
   token's `messageImprint` equals the SHA-256 of the file's own envelope
   without `tsa_token_b64`; the key named by `key_id` was valid and not
-  revoked at the token's time; `signature_b64` over `payload_b64`; and the
+  revoked at the token's time, for every entry in `signatures`; each
+  `signature_b64` over `payload_b64`; one signature for every algorithm
+  with a valid key in the list; and the
   payload's `purpose`, `manifest_sha256` and `package` against this file
   and package. A detached file that is present but fails any check fails
   verification. `--require-signature` fails (exit 1) unless
