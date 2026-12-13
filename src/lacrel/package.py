@@ -39,7 +39,7 @@ def build(store: Path, *, name: str, out: Path, data_class: str, date: str,
     events = [e for e, _ in pairs]
     lines = [line for _, line in pairs]
     # Checked before any work, so a bad mapping file leaves nothing behind.
-    maps = mapping.load(mappings) if mappings is not None else None
+    maps = mapping.load(mappings) if mappings is not None else []
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -56,7 +56,7 @@ def build(store: Path, *, name: str, out: Path, data_class: str, date: str,
         entries, tip = chain.build(lines)
         (staging / "chain.jsonl").write_bytes(b"".join(entries))
         trace.write(staging, events, data_class)
-        if maps is not None:
+        if mappings is not None:
             (staging / "mappings").mkdir()
             for m in maps:
                 (staging / "mappings" / m.file).write_bytes((Path(mappings) / m.file).read_bytes())
@@ -65,7 +65,7 @@ def build(store: Path, *, name: str, out: Path, data_class: str, date: str,
             (staging / "index.md").write_bytes(index.render_md(idx))
         (staging / "README.txt").write_bytes(readme.render(
             name=name, date=date, tip=tip, data_class=data_class, events=events,
-            has_mappings=maps is not None, signer=signer, partition=partition))
+            has_mappings=mappings is not None, signer=signer, partition=partition))
         manifest.write(staging, package=name, chain_tip=tip, event_count=len(events))
 
         target = out / f"{name}-{date}-{tip[:8]}"
