@@ -126,6 +126,10 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
 The same input always gives the same bytes. A change to the golden fixtures
 is a format change.
 
+The full format, the signature files, and the verifier rules are in
+[`docs/spec.md`](docs/spec.md). The plans each milestone was built from are in
+[`docs/plans/`](docs/plans/).
+
 ## Data rules
 
 The demo data and every fixture in this repo are fictional. Do not put
