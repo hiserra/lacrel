@@ -78,11 +78,11 @@ def test_event_text_is_shown_as_code():
 
 
 def test_control_characters_are_replaced():
-    e = make_event(target="a\x1b[8mb", policy_ref="p\x00q\u202eR\x7f", verdict="deny")
+    e = make_event(target="a\x1b[8mb", policy_ref="p\x00q\u202eR\x7f\u061c", verdict="deny")
     text = index.render_md(index.build([e], mapping.load(FIXTURES), **ARGS)).decode("utf-8")
-    for ch in ("\x1b", "\x00", "\u202e", "\x7f"):
+    for ch in ("\x1b", "\x00", "\u202e", "\x7f", "\u061c"):
         assert ch not in text
-    assert "`a\ufffd[8mb`" in text and "`p\ufffdq\ufffdR\ufffd`" in text
+    assert "`a\ufffd[8mb`" in text and "`p\ufffdq\ufffdR\ufffd\ufffd`" in text
 
 
 def test_index_states_digest_coverage(north):

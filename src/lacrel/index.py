@@ -1,6 +1,7 @@
 """index.json and index.md: which controls each event is evidence for."""
 import re
 
+from .errors import printable
 from .mapping import Mapping
 from .readme import partition_text
 from .schema import Event
@@ -8,9 +9,6 @@ from .schema import Event
 NOTE = ("Control mappings marked illustrative are starter skeletons whose wording "
         "has not been checked against the primary source. Not legal advice.")
 MD_SPECIAL = "\\`*_[]<>|#~&"
-# Control and bidi-override characters could hide or reorder text in a
-# terminal (lacrel map) or a Markdown viewer; they are shown as U+FFFD.
-HIDDEN = re.compile("[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
 
 def build(events: list[Event], mappings: list[Mapping], *, name: str, data_class: str,
@@ -67,7 +65,7 @@ def _count(n: int, word: str) -> str:
 
 
 def _clean(text: str) -> str:
-    return HIDDEN.sub("\ufffd", re.sub(r"[\r\n\t]", " ", text))
+    return printable(re.sub(r"[\r\n\t]", " ", text))
 
 
 def md(text: str) -> str:

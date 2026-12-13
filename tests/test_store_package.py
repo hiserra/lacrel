@@ -200,3 +200,20 @@ def test_package_names_the_tool_version(tmp_path):
     m = json.loads((pkg / "manifest.json").read_bytes())
     assert m["generated_by"] == f"lacrel {GOLDEN_VERSION}"
     assert f"Built by lacrel {GOLDEN_VERSION} " in (pkg / "README.txt").read_text(encoding="utf-8")
+
+
+def test_package_seals_the_mapping_bytes_it_validated(tmp_path, monkeypatch):
+    from lacrel import mapping
+    maps = tmp_path / "maps"
+    shutil.copytree(MAPPINGS, maps)
+    original = (maps / "demo-security.toml").read_bytes()
+    real_load = mapping.load
+
+    def load_then_swap(directory):
+        loaded = real_load(directory)
+        (maps / "demo-security.toml").write_bytes(b"swapped after validation\n")
+        return loaded
+
+    monkeypatch.setattr(mapping, "load", load_then_swap)
+    pkg = make_package(tmp_path, mappings=maps)
+    assert (pkg / "mappings" / "demo-security.toml").read_bytes() == original

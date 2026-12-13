@@ -81,16 +81,19 @@ class Mapping(BaseModel):
     model_config = STRICT
 
     file: str
+    # The exact bytes that were parsed, so the package seals what was checked.
+    source: bytes = Field(repr=False, exclude=True)
     framework: str = Field(pattern=LINE)
     status: Literal["illustrative", "checked"]
     rules: list[Rule] = Field(min_length=1)
 
     @model_validator(mode="after")
     def _consistent(self):
-        ids = [r.id for r in self.rules]
-        for rule_id in ids:
-            if ids.count(rule_id) > 1:
-                raise ValueError(f"rule id {rule_id!r} appears more than once")
+        ids: set[str] = set()
+        for r in self.rules:
+            if r.id in ids:
+                raise ValueError(f"rule id {r.id!r} appears more than once")
+            ids.add(r.id)
         titles: dict[str, str] = {}
         for r in self.rules:
             for c in r.controls:
@@ -101,13 +104,15 @@ class Mapping(BaseModel):
 
 def _load_one(path: Path) -> Mapping:
     try:
-        data = tomllib.loads(path.read_bytes().decode("utf-8"))
+        raw = path.read_bytes()
+        data = tomllib.loads(raw.decode("utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         raise EvidenceError(f"{path.name}: not a valid UTF-8 TOML file: {exc}") from exc
-    if "file" in data:
-        raise EvidenceError(f"{path.name}: unknown key 'file'")
+    for key in ("file", "source"):
+        if key in data:
+            raise EvidenceError(f"{path.name}: unknown key {key!r}")
     try:
-        return Mapping.model_validate({**data, "file": path.name})
+        return Mapping.model_validate({**data, "file": path.name, "source": raw})
     except ValidationError as exc:
         err = exc.errors()[0]
         raise EvidenceError(": ".join([path.name, *_where(data, list(err["loc"])),
@@ -137,4 +142,11 @@ def load(directory: Path) -> list[Mapping]:
     files = sorted(directory.glob("*.toml"))
     if not files:
         raise EvidenceError(f"no *.toml files in {directory}")
-    return [_load_one(p) for p in files]
+    mappings = [_load_one(p) for p in files]
+    first: dict[str, str] = {}
+    for m in mappings:
+        other = first.setdefault(m.framework, m.file)
+        if other != m.file:
+            raise EvidenceError(f"framework {m.framework!r} is in both {other} and {m.file}; "
+                                "keep one file per framework")
+    return mappings

@@ -126,3 +126,11 @@ def test_bad_toml_names_the_file(tmp_path):
 def test_no_toml_files_is_an_error(tmp_path):
     with pytest.raises(EvidenceError, match=r"no \*\.toml files"):
         load(tmp_path)
+
+
+def test_one_file_per_framework(tmp_path):
+    write(tmp_path, "a.toml", GOOD)
+    write(tmp_path, "b.toml", GOOD.replace("C-1", "C-9"))
+    with pytest.raises(EvidenceError) as exc:
+        load(tmp_path)
+    assert "a.toml" in str(exc.value) and "b.toml" in str(exc.value) and "'F'" in str(exc.value)

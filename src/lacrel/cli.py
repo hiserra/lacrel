@@ -8,7 +8,7 @@ import click
 
 from . import __version__, canonical, index, mapping
 from .collectors import agentgateway
-from .errors import EvidenceError
+from .errors import EvidenceError, printable
 from .package import build, check_name
 from .scrub import Scrubber
 from .store import Store
@@ -20,7 +20,7 @@ class _DataError(click.ClickException):
     exit_code = 1
 
     def show(self, file=None):
-        click.echo(f"error: {self.message}", err=True)
+        click.echo(f"error: {printable(self.message)}", err=True)
 
 
 class _Group(click.Group):

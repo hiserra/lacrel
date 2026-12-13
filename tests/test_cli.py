@@ -231,3 +231,13 @@ def test_map_store_without_partition_exits_1(tmp_path):
     (tmp_path / "s").mkdir()
     r = run(*map_args(tmp_path / "s"))
     assert r.exit_code == 1 and "partition" in r.output
+
+
+def test_error_text_cannot_drive_the_terminal(tmp_path, db):
+    collect(db, tmp_path / "s", "--tenant", "north")
+    maps = tmp_path / "maps"
+    maps.mkdir()
+    (maps / "bad\x1b[31m.toml").write_text('framework = "F"\n')
+    r = run("map", tmp_path / "s", "--mappings", maps, "--name", "x", "--data-class", "d")
+    assert r.exit_code == 1
+    assert "\x1b" not in r.output and "bad�[31m.toml" in r.output

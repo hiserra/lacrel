@@ -32,9 +32,12 @@ class Store:
         if not self.partition_path.exists():
             return None
         try:
-            return json.loads(self.partition_path.read_bytes())
+            partition = json.loads(self.partition_path.read_bytes())
         except ValueError:
             raise EvidenceError(f"{self.partition_path} is not valid JSON") from None
+        if not isinstance(partition, dict):
+            raise EvidenceError(f"{self.partition_path} is not a JSON object; store was edited")
+        return partition
 
     def cursor(self) -> datetime | None:
         """Newest source time already collected; None reads the whole log."""
@@ -53,10 +56,15 @@ class Store:
     def events(self) -> list[tuple[Event, bytes]]:
         """Every stored event with its exact line bytes, checked canonical."""
         out = []
+        seen: set[str] = set()
         for n, line in enumerate(self.lines(), 1):
             event = Event.from_line(line)
             if canonical.event_line(event.model_dump()) != line:
                 raise EvidenceError(f"{self.events_path} line {n}: not canonical; store was edited")
+            if event.event_id in seen:
+                raise EvidenceError(f"{self.events_path} line {n}: duplicate event {event.event_id}; "
+                                    "store was edited")
+            seen.add(event.event_id)
             out.append((event, line))
         return out
 

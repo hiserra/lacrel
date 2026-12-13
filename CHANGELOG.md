@@ -19,13 +19,21 @@ package (the golden fixtures) is a format change.
 - Starter control mappings in `examples/mappings/` (SOC 2, HIPAA, NIST AI
   RMF, Texas TRAIGA), all marked illustrative.
 
+### Fixed
+
+- A store whose `partition.json` is not a JSON object, or whose
+  `events.jsonl` repeats an event, is now a one-line store error.
+- Error messages show control characters (for example in a file name) as
+  U+FFFD, so they cannot drive the terminal.
+
 ### Changed
 
 - **Mapping files are TOML** (`*.toml`), read with Python's built-in
   `tomllib`, so no new dependency. A rule matches events by `source`,
   `action`, `verdict`, or `target`. A mappings folder that still holds
-  `*.yaml` files is an error, as is any unknown key or value. Packages
-  without `--mappings` are unchanged.
+  `*.yaml` files is an error, as is any unknown key or value, and two files
+  for the same framework. Packages without `--mappings` keep the 0.1.0a3
+  format.
 
 ## [0.1.0a3] - 2026-12-09
 

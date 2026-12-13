@@ -63,7 +63,7 @@ def build(store: Path, *, name: str, out: Path, data_class: str, date: str,
         if mappings is not None:
             (staging / "mappings").mkdir()
             for m in maps:
-                (staging / "mappings" / m.file).write_bytes((Path(mappings) / m.file).read_bytes())
+                (staging / "mappings" / m.file).write_bytes(m.source)
             idx = index.build(events, maps, name=name, data_class=data_class, partition=partition)
             (staging / "index.json").write_bytes(canonical.event_line(idx))
             (staging / "index.md").write_bytes(index.render_md(idx))
