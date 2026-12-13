@@ -9,9 +9,10 @@ Thanks for helping. A few rules keep the evidence format trustworthy.
   only when the change is intended.
 - **Fictional data only.** No real personal data or PHI in code, fixtures,
   issues, or pull requests.
-- **Dependencies.** Runtime dependencies are limited to `click`, `pydantic`,
-  `rfc8785`, and `sigstore`. Nothing AGPL, BSL, or PolyForm. Propose a new
-  dependency in an issue first.
+- **Dependencies.** Default runtime dependencies are limited to `click`,
+  `pydantic`, and `rfc8785`, with `sigstore` as an optional extra
+  (`lacrel[sigstore]`). Keep cloud-vendor KMS SDKs out of the open-source CLI.
+  Nothing AGPL, BSL, or PolyForm. Propose a new dependency in an issue first.
 - **Sign-off.** Commits carry a `Signed-off-by:` line (`git commit -s`), the
   Developer Certificate of Origin.
 

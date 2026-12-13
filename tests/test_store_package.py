@@ -3,6 +3,7 @@ import filecmp
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -98,6 +99,22 @@ def test_manifest_check_catches_edit_and_extra_file(tmp_path):
     problems = manifest_problems(pkg)
     assert any("raw/agentgateway/" in p and "sha256" in p for p in problems)
     assert any("extra.txt" in p for p in problems)
+
+
+@pytest.mark.skipif(shutil.which("find") is None, reason="needs POSIX find")
+def test_readme_file_check_lists_a_nested_file_with_an_excluded_name(tmp_path):
+    # The README's "nothing added" check skips manifest.json and
+    # signature.bundle only in the top folder; the same name deeper down is
+    # an added file and must show up.
+    pkg = make_package(tmp_path)
+    (pkg / "raw" / "signature.bundle").write_text("forged\n")
+    text = (pkg / "README.txt").read_text(encoding="utf-8")
+    find_cmd = next(line for line in text.splitlines() if "find . -type f" in line)
+    find_cmd = find_cmd.strip().removeprefix("<(").split(" | ")[0]
+    listed = subprocess.run(find_cmd, shell=True, cwd=pkg, check=True,
+                            capture_output=True, text=True).stdout.split()
+    assert "./raw/signature.bundle" in listed
+    assert "./manifest.json" not in listed
 
 
 def test_mappings_are_copied_and_listed(tmp_path):
