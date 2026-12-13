@@ -11,7 +11,7 @@ What is inside
   events.jsonl   every recorded agent action, one JSON record per line
   chain.jsonl    hash chain: each entry seals the entry before it
   raw/           the scrubbed source records the events point to
-  manifest.json  SHA-256 of every file in this package
+  manifest.json  SHA-256 of every file except the signature files
   mappings/      the control mappings used to build the index
   index.md       which controls each event is evidence for, in plain text
   index.json     the same index, for programs
@@ -22,7 +22,8 @@ How to verify (no account, no license, standard tools)
    Every line must print OK. Then check nothing was added (bash or zsh;
    must print nothing):
    diff <(jq -r '.files | keys[]' manifest.json | sort) \
-        <(find . -type f ! -path ./manifest.json ! -path ./signature.bundle | sed 's|^\./||' | sort)
+        <(find . -type f ! -path ./manifest.json ! -path ./signature.bundle \
+            ! -path ./signature.json ! -path ./notary-receipt.json | sed 's|^\./||' | sort)
 2. Hash chain - H(0)=SHA256("agent-evidence-v0");
    H(n)=SHA256(hex(H(n-1)) || line n of events.jsonl without its newline).
    With Python 3 installed, from inside this folder paste these lines
@@ -42,8 +43,15 @@ for i, line in enumerate(events, 1):
     prev = h
 print("CHAIN OK")
 PY
-3. Signature - this package is unsigned. Steps 1 and 2 show it is
-   internally consistent, not who sealed it or when.
+3. Signature - no sigstore signature was added at sealing. Steps 1
+   and 2 show the package is internally consistent, not
+   who sealed it or when; step 4 covers a later signature.
+4. Detached signatures - a signature.json or notary-receipt.json beside
+   manifest.json is added after sealing, so it is not in manifest.json and
+   not covered by steps 1-3. Check signature.json with the signer's
+   published keys and notary-receipt.json with the witness's published
+   keys. To learn whether one was removed, ask that signer or witness for
+   its own record of this package.
 
 Seal date: 2026-11-23
 Chain tip: 8c41af02dddccc2c255330944825d7ed89f2ac85a9660082b12add807a4767d5
