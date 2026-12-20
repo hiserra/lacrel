@@ -248,12 +248,11 @@ Verification and trust boundary for `"lineage"`:
     witness's own record, which shows that a signature or receipt was
     issued for that manifest digest. A package cannot vouch for its own
     signatures.
-  - **Open before `lacrel-verify` implements `signature.json`:** confirm
-    the exact bytes the RFC 3161 token covers (this spec reads them as the
-    envelope without `tsa_token_b64`, canonicalized with RFC 8785) and the
-    `purpose` payload field with the first private signer, and choose
+  - **Open before `lacrel-verify` implements `signature.json`:** choose
     the Go library for ML-DSA-87 verification (a new dependency needs a
-    spec change).
+    spec change). The bytes the RFC 3161 token covers and the `purpose`
+    payload field were confirmed with the first private signer on
+    2026-12-20.
 - Independent witnessing (`witness.jsonl`):
   - **Threat scope:** local sealing proves content was unchanged *after*
     export, but does not stop a signer holding their own key from
@@ -389,7 +388,9 @@ skipped.
   signer's key list as `--signing-keys <file>` and the witness's as
   `--notary-keys <file>` (fetched ahead of time; a `signature.json` is
   checked only against `--signing-keys`, a receipt only against
-  `--notary-keys`), and `--tsa-root <tsa-ca-chain.pem>`. It checks
+  `--notary-keys`; when one signer issues both files from one key list,
+  pass that same file to both options), and `--tsa-root
+  <tsa-ca-chain.pem>`. It checks
   offline, in order: the RFC 3161 token chain against `--tsa-root`; the
   token's `messageImprint` equals the SHA-256 of the file's own envelope
   without `tsa_token_b64`; the key named by `key_id` was valid and not

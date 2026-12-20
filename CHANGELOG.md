@@ -7,6 +7,8 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+## [0.1.0a5] - 2026-12-20
+
 ### Changed
 
 - **Package format:** `manifest.json` again leaves out a top-folder
@@ -20,6 +22,18 @@ package (the golden fixtures) is a format change.
   Regenerated
   `tests/golden/`. These two slots were reserved in 0.1.0a3 development and
   removed before release.
+
+### Documentation
+
+- `docs/spec.md` is the public format spec (package layout, signature
+  files, verifier rules), and `docs/plans/` holds the milestone plans.
+- The detached `signature.json` / `notary-receipt.json` envelope carries a
+  `signatures` array (hybrid signing, for example P-384 plus ML-DSA-87);
+  the verifier needs a valid signature for every algorithm in the key list.
+- `lacrel-verify` takes `--signing-keys` and `--notary-keys` separately;
+  when one signer issues both files from one key list, pass that file to
+  both. The bytes the timestamp covers and the `purpose` field are
+  confirmed; only the Go ML-DSA-87 library is still open.
 
 ## [0.1.0a4] - 2026-12-13
 
@@ -107,6 +121,7 @@ First pre-release.
   pushed `v*` tag on `main` publishes it to TestPyPI, then to PyPI, through
   trusted publishing with PEP 740 attestations.
 
+[0.1.0a5]: https://github.com/hiserra/lacrel/compare/v0.1.0a4...v0.1.0a5
 [0.1.0a4]: https://github.com/hiserra/lacrel/compare/v0.1.0a3...v0.1.0a4
 [0.1.0a3]: https://github.com/hiserra/lacrel/compare/v0.1.0a2...v0.1.0a3
 [0.1.0a2]: https://github.com/hiserra/lacrel/compare/v0.1.0a1...v0.1.0a2
