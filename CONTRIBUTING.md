@@ -5,7 +5,8 @@ Thanks for helping. A few rules keep the evidence format trustworthy.
 - **Test first.** Every behaviour change lands with a test that failed before it.
 - **Golden fixtures pin the format.** If `tests/test_store_package.py::test_golden`
   fails, you changed the bytes of a package. That is a format change: say so in
-  the pull request. Regenerate with `UPDATE_GOLDEN=1 pytest tests/test_store_package.py::test_golden`
+  the pull request, and update [`docs/spec.md`](docs/spec.md) in the same pull
+  request. Regenerate with `UPDATE_GOLDEN=1 pytest tests/test_store_package.py::test_golden`
   only when the change is intended.
 - **Fictional data only.** No real personal data or PHI in code, fixtures,
   issues, or pull requests.
