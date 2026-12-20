@@ -388,10 +388,13 @@ skipped.
   signer's key list as `--signing-keys <file>` and the witness's as
   `--notary-keys <file>` (fetched ahead of time; a `signature.json` is
   checked only against `--signing-keys`, a receipt only against
-  `--notary-keys`; when one signer issues both files from one key list,
-  pass that same file to both options), and `--tsa-root
-  <tsa-ca-chain.pem>`. It checks
-  offline, in order: the RFC 3161 token chain against `--tsa-root`; the
+  `--notary-keys`), and `--tsa-root <tsa-ca-chain.pem>`. When the
+  witness also issues `signature.json` from the same key list, pass that
+  one file to both options. Never pass the package author's own key list
+  as `--notary-keys`: a receipt shows independent witnessing only when
+  its key list belongs to someone other than the party that controls
+  the store, and the verifier cannot check that, so the auditor must.
+  `lacrel-verify` checks offline, in order: the RFC 3161 token chain against `--tsa-root`; the
   token's `messageImprint` equals the SHA-256 of the file's own envelope
   without `tsa_token_b64`; the key named by `key_id` was valid and not
   revoked at the token's time, for every entry in `signatures`; each
