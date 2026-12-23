@@ -63,8 +63,11 @@ jobs:
   # Push to main only, after build passed on that commit. If v<version> does
   # not exist, tag this commit and start this workflow on the tag; that run
   # publishes exactly as a hand-pushed tag would, and pypi still waits for
-  # its reviewer. If the tag exists, do nothing, so ordinary merges never
-  # release. The tag is lightweight and made by github-actions[bot].
+  # its reviewer. If the tag exists on another commit, do nothing, so ordinary
+  # merges never release. If it exists on this commit (a re-run after the
+  # dispatch failed), start the release run again; a duplicate is harmless
+  # (TestPyPI skips existing files, PyPI refuses a second upload, pypi waits
+  # for its reviewer). The tag is lightweight and made by github-actions[bot].
   tag:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
@@ -86,13 +89,19 @@ jobs:
           version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/lacrel/__init__.py)
           test -n "${version}" || { echo "no __version__ in src/lacrel/__init__.py" >&2; exit 1; }
           tag="v${version}"
-          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --silent 2>/dev/null; then
-            echo "${tag} already exists; nothing to release"
+          # A lightweight tag's object is its commit. A missing tag (or a
+          # failed lookup) gives "", and then creating the tag fails loudly
+          # if it does exist.
+          existing=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --jq .object.sha 2>/dev/null) || existing=""
+          if [ -z "${existing}" ]; then
+            gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${tag}" -f sha="${GITHUB_SHA}" --silent
+            echo "tagged ${tag} at ${GITHUB_SHA}"
+          elif [ "${existing}" != "${GITHUB_SHA}" ]; then
+            echo "${tag} already exists on another commit; nothing to release"
             exit 0
           fi
-          gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${tag}" -f sha="${GITHUB_SHA}" --silent
           gh workflow run release.yml --repo "${GITHUB_REPOSITORY}" --ref "${tag}"
-          echo "tagged ${tag} at ${GITHUB_SHA} and started its release run"
+          echo "started the release run on ${tag}"
 
   # Tags only. A full rehearsal of the PyPI upload (trusted publisher,
   # attestations) on TestPyPI; if it fails, publish never starts. TestPyPI's

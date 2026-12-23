@@ -7,6 +7,13 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+### Release workflow
+
+- Re-running the `tag` job after it created the tag but failed to start the
+  release run now starts the run again, in place of reporting "already
+  exists" and releasing nothing. A tag on another commit is still left
+  alone.
+
 ## [0.1.0a5] - 2026-12-20
 
 ### Changed
