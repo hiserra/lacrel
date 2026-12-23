@@ -47,7 +47,9 @@ release from a working folder.
 4. Approve the `pypi` deployment when TestPyPI has passed.
 
 A merge that leaves the version unchanged finds the tag already there and
-releases nothing. Pushing a `v*` tag by hand still works the same way.
+releases nothing. If the `tag` job created the tag but failed to start the
+release run, re-run the job: it finds its tag on the same commit and starts
+the run again. Pushing a `v*` tag by hand still works the same way.
 
 The same workflow builds and tests the package on every pull request (the
 required `build` check), so the build that publishes is one every pull request
