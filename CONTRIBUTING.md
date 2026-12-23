@@ -56,7 +56,8 @@ regenerate the golden packages, then the tamper set with
 `verify/trusted_root.json` is the Sigstore public-good trusted root built into
 the binary. Refresh it from the Sigstore TUF repository with
 `cd verify && go run ./internal/refreshroot` when Sigstore rotates keys.
-Go dependencies are limited to `sigstore-go` and the standard library
+Go dependencies are limited to `sigstore-go`, the standard library, and
+`github.com/sigstore/timestamp-authority/v2` for RFC 3161 tokens
 (`docs/spec.md`, Global constraints).
 
 ## Releases
