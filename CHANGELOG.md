@@ -7,6 +7,8 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+## [0.1.0a5] - 2026-12-20
+
 ### Changed
 
 - **Package format:** `manifest.json` again leaves out a top-folder
@@ -20,6 +22,27 @@ package (the golden fixtures) is a format change.
   Regenerated
   `tests/golden/`. These two slots were reserved in 0.1.0a3 development and
   removed before release.
+
+### Release workflow
+
+- Merging a version bump to `main` now releases it: the `tag` job in
+  `release.yml` tags the merge commit `v<version>` and starts the release run
+  on that tag. TestPyPI, the `pypi` reviewer and the tag checks are
+  unchanged. Merges that leave the version unchanged release nothing.
+
+### Documentation
+
+- `docs/spec.md` is the public format spec (package layout, signature
+  files, verifier rules), and `docs/plans/` holds the milestone plans.
+- The detached `signature.json` / `notary-receipt.json` envelope carries a
+  `signatures` array (hybrid signing, for example P-384 plus ML-DSA-87);
+  the verifier needs a valid signature for every algorithm that has a key
+  valid at the timestamp's time in the key list.
+- `lacrel-verify` takes `--signing-keys` and `--notary-keys` separately.
+  When the witness also issues `signature.json` from the same key list,
+  pass that file to both; never pass the package author's own key list as
+  `--notary-keys`, or a receipt no longer shows independent witnessing. The bytes the timestamp covers and the `purpose` field are
+  confirmed; only the Go ML-DSA-87 library is still open.
 
 ## [0.1.0a4] - 2026-12-13
 
@@ -107,6 +130,7 @@ First pre-release.
   pushed `v*` tag on `main` publishes it to TestPyPI, then to PyPI, through
   trusted publishing with PEP 740 attestations.
 
+[0.1.0a5]: https://github.com/hiserra/lacrel/compare/v0.1.0a4...v0.1.0a5
 [0.1.0a4]: https://github.com/hiserra/lacrel/compare/v0.1.0a3...v0.1.0a4
 [0.1.0a3]: https://github.com/hiserra/lacrel/compare/v0.1.0a2...v0.1.0a3
 [0.1.0a2]: https://github.com/hiserra/lacrel/compare/v0.1.0a1...v0.1.0a2

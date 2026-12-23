@@ -248,12 +248,11 @@ Verification and trust boundary for `"lineage"`:
     witness's own record, which shows that a signature or receipt was
     issued for that manifest digest. A package cannot vouch for its own
     signatures.
-  - **Open before `lacrel-verify` implements `signature.json`:** confirm
-    the exact bytes the RFC 3161 token covers (this spec reads them as the
-    envelope without `tsa_token_b64`, canonicalized with RFC 8785) and the
-    `purpose` payload field with the first private signer, and choose
+  - **Open before `lacrel-verify` implements `signature.json`:** choose
     the Go library for ML-DSA-87 verification (a new dependency needs a
-    spec change).
+    spec change). The bytes the RFC 3161 token covers and the `purpose`
+    payload field were confirmed with the first private signer on
+    2026-12-20.
 - Independent witnessing (`witness.jsonl`):
   - **Threat scope:** local sealing proves content was unchanged *after*
     export, but does not stop a signer holding their own key from
@@ -389,8 +388,13 @@ skipped.
   signer's key list as `--signing-keys <file>` and the witness's as
   `--notary-keys <file>` (fetched ahead of time; a `signature.json` is
   checked only against `--signing-keys`, a receipt only against
-  `--notary-keys`), and `--tsa-root <tsa-ca-chain.pem>`. It checks
-  offline, in order: the RFC 3161 token chain against `--tsa-root`; the
+  `--notary-keys`), and `--tsa-root <tsa-ca-chain.pem>`. When the
+  witness also issues `signature.json` from the same key list, pass that
+  one file to both options. Never pass the package author's own key list
+  as `--notary-keys`: a receipt shows independent witnessing only when
+  its key list belongs to someone other than the party that controls
+  the store, and the verifier cannot check that, so the auditor must.
+  `lacrel-verify` checks offline, in order: the RFC 3161 token chain against `--tsa-root`; the
   token's `messageImprint` equals the SHA-256 of the file's own envelope
   without `tsa_token_b64`; the key named by `key_id` was valid and not
   revoked at the token's time, for every entry in `signatures`; each
@@ -450,8 +454,11 @@ enforcement; lacrel owns proof.
 
 Release workflow (`.github/workflows/release.yml`): builds the sdist and
 wheel (`hatchling`) and tests the built wheel on every pull request, as a
-required check. On a pushed `v*` tag it also fails unless the tagged commit
-is on `main` and the tag equals the package version. It then publishes the
+required check. On a push to `main` whose version has no `v<version>` tag
+yet, it tags that commit and starts itself on the tag (a merged version
+bump is the release trigger; a hand-pushed `v*` tag also works). On a `v*`
+tag it also fails unless the tagged commit is on `main` and the tag equals
+the package version. It then publishes the
 same files to TestPyPI as a rehearsal, and only if that works, to PyPI.
 Both uploads use trusted publishing, with PEP 740 attestations made by the
 publish action under the workflow identity (no stored API token). Each

@@ -2,6 +2,9 @@ name: release
 
 # Builds and tests the package on every pull request and push to main. On a
 # v* tag it publishes to TestPyPI, then to PyPI (CONTRIBUTING.md, Releases).
+# When main carries a version that has no tag yet, the tag job tags it and
+# starts this workflow on the new tag, so a merged version bump releases
+# without a hand-pushed tag.
 # The same build job serves both, so the build that publishes is the build
 # every pull request already ran. PyPI trusts this file by name: its trusted
 # publisher names hiserra/lacrel, release.yml and the environment pypi.
@@ -11,6 +14,10 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  # The tag job starts the tag's run this way: a tag created with
+  # GITHUB_TOKEN does not trigger a push event. Publishing still runs only
+  # on a v* tag ref (the publish jobs' if, and both environments' rules).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -52,6 +59,40 @@ jobs:
           name: dist
           path: dist/
           if-no-files-found: error
+
+  # Push to main only, after build passed on that commit. If v<version> does
+  # not exist, tag this commit and start this workflow on the tag; that run
+  # publishes exactly as a hand-pushed tag would, and pypi still waits for
+  # its reviewer. If the tag exists, do nothing, so ordinary merges never
+  # release. The tag is lightweight and made by github-actions[bot].
+  tag:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # create the tag
+      actions: write   # start the release run on it
+    concurrency:
+      group: release-tag
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tag a new version and start its release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' src/lacrel/__init__.py)
+          test -n "${version}" || { echo "no __version__ in src/lacrel/__init__.py" >&2; exit 1; }
+          tag="v${version}"
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${tag}" --silent 2>/dev/null; then
+            echo "${tag} already exists; nothing to release"
+            exit 0
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${tag}" -f sha="${GITHUB_SHA}" --silent
+          gh workflow run release.yml --repo "${GITHUB_REPOSITORY}" --ref "${tag}"
+          echo "tagged ${tag} at ${GITHUB_SHA} and started its release run"
 
   # Tags only. A full rehearsal of the PyPI upload (trusted publisher,
   # attestations) on TestPyPI; if it fails, publish never starts. TestPyPI's
