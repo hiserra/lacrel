@@ -232,7 +232,16 @@ Verification and trust boundary for `"lineage"`:
     signer. The signer publishes its public keys as a key list (`kid`,
     `algorithm`, `public_key_pem`, `valid_from`, `valid_until`,
     `revoked_at`, retired keys kept), for example at a `/.well-known/`
-    path, and gives that list to the auditor.
+    path, and gives that list to the auditor. The key list is a JSON
+    object, `{"keys": [...]}`, one object per key with exactly these
+    members: `kid`, `algorithm`, `public_key_pem`, `valid_from` (required),
+    `valid_until` and `revoked_at` (each `null` or absent when not set).
+    Times are RFC 3339. A key is valid at time `t` when
+    `valid_from <= t`, `t < valid_until` and `t < revoked_at`, so a token
+    stamped at or after `revoked_at` does not count. A list that
+    `lacrel-verify` cannot read (an unknown member, a repeated `kid`, an
+    unknown `algorithm`, or a `public_key_pem` that is not one key of that
+    algorithm) is exit 2.
   - **`notary-receipt.json`, witness receipt:** the same
     `lacrel-signature-v1` envelope, issued by an independent witness
     (notary) service over this package's manifest digest and signed with
