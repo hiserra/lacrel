@@ -7,6 +7,20 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+### Added
+
+- `lacrel-verify`, a static Go binary (`verify/`) that checks a sealed
+  package offline: every manifest hash, nothing added, the hash chain, the
+  manifest totals, every `raw_ref`, and `signature.bundle` against
+  `--identity` and `--issuer` (embedded Sigstore public-good root, or
+  `--trusted-root`). Exit 0 clean, 1 a check failed, 2 unreadable.
+  `signature.json`, `notary-receipt.json` and `witness_required` fail closed
+  until a later release checks them.
+- `tests/tamper/`: broken copies of a golden package, with the exit code and
+  reason every verifier must report (`tests/tamper/cases.json`).
+- Each release attaches `lacrel-verify` for Linux, macOS and Windows, with
+  `SHA256SUMS` and a Sigstore bundle per file, to a GitHub Release.
+
 ### Release workflow
 
 - Re-running the `tag` job after it created the tag but failed to start the

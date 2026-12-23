@@ -5,9 +5,11 @@ that a reviewer can check offline, without an account or a license.
 
 Status: pre-release (milestone M2). `collect` reads the
 [agentgateway](https://agentgateway.dev) request log, `package` seals it, and
-`map` tags each event with the controls it is evidence for. Content digests
-and the standalone Go verifier come next. The package format is pinned by
-golden fixtures in `tests/golden/`.
+`map` tags each event with the controls it is evidence for, and the
+standalone Go binary `lacrel-verify` checks a sealed package. Content digests
+and checks for the detached signature files come next. The package format is
+pinned by golden fixtures in `tests/golden/`; every verifier must also reject
+the broken copies in `tests/tamper/`.
 
 ## Install
 
@@ -98,13 +100,47 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
    those two names in the top folder, so adding one does not change the
    sealed package. For the same reason the package cannot show that one was
    removed: the signer's own record of the package shows that. lacrel does
-   not write or check these files yet; `lacrel-verify` is planned.
+   not write these files, and `lacrel-verify` does not check them yet: a
+   package that holds one fails verification until it can.
 
    For public or non-confidential artifacts, install `lacrel[sigstore]` and add
    `--sign --signer-identity ID --signer-issuer URL` to sign `manifest.json`
    with Sigstore. **The signer identity, timestamp, and package digest are
    written to the public Rekor log permanently.** Use a role or CI workflow
    identity, never a personal address or private customer workload.
+
+## Verify a package
+
+`lacrel-verify` is one static binary for Linux, macOS and Windows. It needs
+no Python, account or network. Each release attaches the binaries,
+`SHA256SUMS`, and a Sigstore bundle (`.sigstore.json`) for every file, signed
+by the release workflow.
+
+```bash
+# Check the download (sigstore: pip install sigstore)
+sigstore verify identity --bundle SHA256SUMS.sigstore.json SHA256SUMS \
+  --cert-identity "https://github.com/hiserra/lacrel/.github/workflows/release.yml@refs/tags/v<version>" \
+  --cert-oidc-issuer https://token.actions.githubusercontent.com
+sha256sum -c --ignore-missing SHA256SUMS
+
+lacrel-verify <package>
+lacrel-verify <package> --identity ID --issuer URL   # also check signature.bundle
+```
+
+It checks every file hash in `manifest.json`, that nothing was added, the
+hash chain, the manifest totals, that every event's `raw_ref` is in the
+package, and `signature.bundle` (offline, against the Sigstore public-good
+root built into the binary, or `--trusted-root FILE`). `--require-signature`
+fails a package without `signature.bundle`.
+
+Exit codes: `0` clean, `1` a check failed, `2` the package or an input could
+not be read. A failure prints one line naming the file and the check, for
+example `FAIL chain.jsonl: entry 2 does not match events.jsonl`. A package
+with `signature.json`, `notary-receipt.json` or `"witness_required": true`
+fails (exit 1) until `lacrel-verify` can check those.
+
+To build it yourself: `cd verify && CGO_ENABLED=0 go build -o lacrel-verify .`
+(Go 1.27.3 or later).
 
 ## Package format
 
