@@ -195,6 +195,10 @@ jobs:
     permissions:
       contents: write  # create the GitHub Release
       id-token: write  # Sigstore keyless signing
+    # One release run per tag at a time; a second waits, never cancels.
+    concurrency:
+      group: github-release-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -229,14 +233,32 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: release-notes
-      # Safe to re-run ("Re-run failed jobs" keeps the publish result): a
-      # release left by a failed run is reused, and --clobber replaces any
-      # asset it already holds.
+      # Immutable releases are on: a published release cannot gain or change
+      # files. So the release is built as a draft, filled, then published in
+      # one last step. Safe to re-run ("Re-run failed jobs" keeps the publish
+      # result): a draft left by a failed run is reused and --clobber
+      # replaces its files. A release already published passes if it holds
+      # every file, and fails if it does not (it can no longer be changed).
       - name: Create the GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-                 --title "lacrel $GITHUB_REF_NAME" --notes-file notes.md
-          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber bin/*
+          tag="$GITHUB_REF_NAME" repo="$GITHUB_REPOSITORY"
+          pre=false
+          [[ "$tag" =~ (a|b|rc)[0-9]+$ ]] && pre=true
+          draft=$(gh api "repos/$repo/releases" --paginate \
+            -q ".[] | select(.tag_name == \"$tag\") | .draft" | head -n 1)
+          case "$draft" in
+            "")
+              gh release create "$tag" --repo "$repo" --verify-tag --draft --prerelease="$pre" \
+                --title "lacrel $tag" --notes-file notes.md ;;
+            true) echo "reusing the draft release for $tag" ;;
+            *)
+              missing=$(comm -23 <(ls bin | sort) \
+                <(gh release view "$tag" --repo "$repo" --json assets -q '.assets[].name' | sort))
+              if [ -z "$missing" ]; then echo "release $tag is already published with every file"; exit 0; fi
+              echo "release $tag is already published without:" $missing "- its files cannot change" >&2
+              exit 1 ;;
+          esac
+          gh release upload "$tag" --repo "$repo" --clobber bin/*
+          gh release edit "$tag" --repo "$repo" --draft=false --prerelease="$pre"
