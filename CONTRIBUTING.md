@@ -58,7 +58,9 @@ the binary. Refresh it from the Sigstore TUF repository with
 `cd verify && go run ./internal/refreshroot` when Sigstore rotates keys.
 Go dependencies are limited to `sigstore-go`, the standard library, and
 `github.com/sigstore/timestamp-authority/v2` for RFC 3161 tokens
-(`docs/spec.md`, Global constraints).
+(`docs/spec.md`, Global constraints). Tests may also use
+`github.com/digitorus/timestamp`, the token library `timestamp-authority/v2`
+is built on, to mint test tokens; the binary does not import it.
 
 ## Releases
 

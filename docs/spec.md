@@ -415,7 +415,10 @@ skipped.
   signer's key list as `--signing-keys <file>` and the witness's as
   `--notary-keys <file>` (fetched ahead of time; a `signature.json` is
   checked only against `--signing-keys`, a receipt only against
-  `--notary-keys`), and `--tsa-root <tsa-ca-chain.pem>`. When the
+  `--notary-keys`), and `--tsa-root <tsa-ca-chain.pem>` (PEM
+  certificates: the self-signed ones are roots, the rest intermediates;
+  the token must carry the TSA's own certificate, and its imprint must
+  use SHA-256). When the
   witness also issues `signature.json` from the same key list, pass that
   one file to both options. Never pass the package author's own key list
   as `--notary-keys`: a receipt shows independent witnessing only when
@@ -478,7 +481,10 @@ skipped.
   optional extra `lacrel[sigstore]`, `pytest` for tests. Go —
   `sigstore-go`, the standard library, and
   `github.com/sigstore/timestamp-authority/v2` for RFC 3161 tokens (a
-  `sigstore-go` dependency already). Nothing AGPL, BSL, or PolyForm.
+  `sigstore-go` dependency already). Tests may also use
+  `github.com/digitorus/timestamp`, the token library
+  `timestamp-authority/v2` is built on, to mint test tokens; it is not
+  imported by the binary. Nothing AGPL, BSL, or PolyForm.
   Nothing else without a spec change.
 - TDD: every behavior lands test-first. Golden fixtures pin the package
   format; a change to them is a format change. The fixtures are shared:
