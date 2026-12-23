@@ -47,7 +47,9 @@ package (the golden fixtures) is a format change.
   alone.
 - On a tag, `build` checks that `CHANGELOG.md` has a section for the version
   and runs the `lacrel-verify` tests and `govulncheck` before anything is
-  published, so a release cannot reach PyPI and then fail.
+  published. A missing section or a failing Go check now stops the release
+  before PyPI. A failure in the GitHub Release step, which runs after PyPI,
+  is retried with "Re-run failed jobs".
 
 ## [0.1.0a5] - 2026-12-20
 
