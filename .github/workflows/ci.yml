@@ -47,6 +47,14 @@ jobs:
         if: runner.os == 'Linux'
         run: test -z "$(gofmt -l .)" || { gofmt -l . >&2; exit 1; }
       - run: go vet ./...
+      # Both built from source at a pinned version (checked against the Go
+      # checksum database), so they match this module's Go version.
+      - name: golangci-lint
+        if: runner.os == 'Linux'
+        run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...
+      - name: govulncheck (known vulnerabilities in code this binary calls)
+        if: runner.os == 'Linux'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: go test ./...
       - name: Static builds for every release target
         if: runner.os == 'Linux'

@@ -35,7 +35,14 @@ throwaway SQLite database from both, so no binary database is committed.
 ```bash
 cd verify
 go vet ./... && go test ./...
+go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 ```
+
+CI runs the same four commands. The two tools are built from source, because
+the prebuilt golangci-lint binaries are built with an older Go than this
+module targets. Bump their versions in `ci.yml`, `release.yml` and here
+together.
 
 Its tests run against the same fixtures as the Python tests: every package in
 `tests/golden/` must pass, and every case in `tests/tamper/` must fail with the
