@@ -33,13 +33,21 @@ throwaway SQLite database from both, so no binary database is committed.
 ## Releases
 
 Releases are built and published only by `.github/workflows/release.yml`,
-from a pushed `v*` tag, through PyPI trusted publishing. Never build or upload
-a release from a working folder.
+from a `v*` tag, through PyPI trusted publishing. Never build or upload a
+release from a working folder.
 
-1. Set the version in `src/lacrel/__init__.py` (the only place it lives).
-2. In `CHANGELOG.md`, list the changes under `## [<version>] - <date>` and
-   add the version's compare link at the bottom of the file.
-3. Tag `v<version>` on `main` and push the tag.
+1. In a pull request, set the version in `src/lacrel/__init__.py` (the only
+   place it lives).
+2. In the same pull request, list the changes in `CHANGELOG.md` under
+   `## [<version>] - <date>` and add the version's compare link at the
+   bottom of the file.
+3. Merge it. On `main`, the workflow's `tag` job sees that `v<version>` does
+   not exist yet, tags the merge commit and starts the release run on that
+   tag.
+4. Approve the `pypi` deployment when TestPyPI has passed.
+
+A merge that leaves the version unchanged finds the tag already there and
+releases nothing. Pushing a `v*` tag by hand still works the same way.
 
 The same workflow builds and tests the package on every pull request (the
 required `build` check), so the build that publishes is one every pull request

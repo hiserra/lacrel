@@ -454,8 +454,11 @@ enforcement; lacrel owns proof.
 
 Release workflow (`.github/workflows/release.yml`): builds the sdist and
 wheel (`hatchling`) and tests the built wheel on every pull request, as a
-required check. On a pushed `v*` tag it also fails unless the tagged commit
-is on `main` and the tag equals the package version. It then publishes the
+required check. On a push to `main` whose version has no `v<version>` tag
+yet, it tags that commit and starts itself on the tag (a merged version
+bump is the release trigger; a hand-pushed `v*` tag also works). On a `v*`
+tag it also fails unless the tagged commit is on `main` and the tag equals
+the package version. It then publishes the
 same files to TestPyPI as a rehearsal, and only if that works, to PyPI.
 Both uploads use trusted publishing, with PEP 740 attestations made by the
 publish action under the workflow identity (no stored API token). Each

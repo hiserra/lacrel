@@ -23,6 +23,13 @@ package (the golden fixtures) is a format change.
   `tests/golden/`. These two slots were reserved in 0.1.0a3 development and
   removed before release.
 
+### Release workflow
+
+- Merging a version bump to `main` now releases it: the `tag` job in
+  `release.yml` tags the merge commit `v<version>` and starts the release run
+  on that tag. TestPyPI, the `pypi` reviewer and the tag checks are
+  unchanged. Merges that leave the version unchanged release nothing.
+
 ### Documentation
 
 - `docs/spec.md` is the public format spec (package layout, signature
