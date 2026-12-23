@@ -6,11 +6,13 @@
 package main
 
 import (
+	"crypto/sha256"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -32,11 +34,19 @@ func fail(file, check string) *failure { return &failure{code: 1, file: file, ch
 // unreadable reports input the verifier cannot start from (exit 2).
 func unreadable(file, check string) *failure { return &failure{code: 2, file: file, check: check} }
 
+type options struct {
+	identity         string
+	issuer           string
+	trustedRoot      string
+	requireSignature bool
+}
+
 type summary struct {
 	pkg    string
 	files  int
 	events int
 	tip    string
+	signer string
 }
 
 func main() {
@@ -47,6 +57,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("lacrel-verify", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	showVersion := flags.Bool("version", false, "print the version and exit")
+	var opts options
+	flags.StringVar(&opts.identity, "identity", "", "signer identity `email-or-URI` the signature.bundle certificate must carry")
+	flags.StringVar(&opts.issuer, "issuer", "", "OIDC issuer `URL` the signature.bundle certificate must carry")
+	flags.StringVar(&opts.trustedRoot, "trusted-root", "", "Sigstore trusted root `file` (default: the embedded public-good root)")
+	flags.BoolVar(&opts.requireSignature, "require-signature", false, "fail unless signature.bundle is present and valid")
 	flags.Usage = func() {
 		fmt.Fprintln(stderr, "usage: lacrel-verify [flags] <package>")
 		flags.PrintDefaults()
@@ -77,7 +92,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	s, err := verifyPackage(positional[0])
+	s, err := verifyPackage(positional[0], opts)
 	if err != nil {
 		var f *failure
 		if !errors.As(err, &f) {
@@ -87,11 +102,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "FAIL %s\n", strings.Join(strings.Fields(f.Error()), " "))
 		return f.code
 	}
-	fmt.Fprintf(stdout, "OK %s: %d files, %d events, chain tip %s\n", s.pkg, s.files, s.events, s.tip)
+	signed := ""
+	if s.signer != "" {
+		signed = ", signed by " + s.signer
+	}
+	fmt.Fprintf(stdout, "OK %s: %d files, %d events, chain tip %s%s\n", s.pkg, s.files, s.events, s.tip, signed)
 	return 0
 }
 
-func verifyPackage(path string) (*summary, error) {
+func verifyPackage(path string, opts options) (*summary, error) {
 	if st, err := os.Stat(path); err != nil || !st.IsDir() {
 		return nil, unreadable(path, "not a directory")
 	}
@@ -118,5 +137,47 @@ func verifyPackage(path string) (*summary, error) {
 	if err := checkRawRefs(m, events); err != nil {
 		return nil, err
 	}
-	return &summary{pkg: m.Package, files: len(m.Files), events: len(events), tip: tip}, nil
+	signer, err := checkSignatures(r, path, m, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &summary{pkg: m.Package, files: len(m.Files), events: len(events), tip: tip, signer: signer}, nil
+}
+
+// checkSignatures checks signature.bundle when present and fails closed on
+// inputs this version cannot check yet (detached files, witnessing).
+func checkSignatures(r *os.Root, path string, m *manifest, opts options) (string, error) {
+	present := func(name string) bool { _, err := r.Lstat(name); return err == nil }
+	signer := ""
+	switch {
+	case present("signature.bundle"):
+		if opts.identity == "" || opts.issuer == "" {
+			return "", fail("signature.bundle", "--identity and --issuer are required")
+		}
+		tm, err := loadTrustedRoot(opts.trustedRoot)
+		if err != nil {
+			return "", err
+		}
+		data, err := r.ReadFile("manifest.json")
+		if err != nil {
+			return "", unreadable("manifest.json", fmt.Sprintf("unreadable (%v)", err))
+		}
+		digest := sha256.Sum256(data)
+		// checkFiles already rejected a signature.bundle that is not a regular file.
+		if err := checkBundle(filepath.Join(path, "signature.bundle"), digest[:], tm, opts.issuer, opts.identity); err != nil {
+			return "", fail("signature.bundle", err.Error())
+		}
+		signer = opts.identity
+	case opts.requireSignature:
+		return "", fail("signature.bundle", "missing (--require-signature)")
+	}
+	for _, name := range []string{"signature.json", "notary-receipt.json"} {
+		if present(name) {
+			return "", fail(name, "not supported by this lacrel-verify version")
+		}
+	}
+	if m.WitnessRequired {
+		return "", fail("manifest.json", "witness_required is not supported by this lacrel-verify version")
+	}
+	return signer, nil
 }
