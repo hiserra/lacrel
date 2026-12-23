@@ -24,16 +24,14 @@ jobs:
       - run: python -m pip install -e '.[test]'
       - run: python -m pytest -q
 
-  # lacrel-verify (verify/, Go), on every OS a release ships for. Windows: the
-  # fixtures must keep their bytes there (.gitattributes) and paths must compare
-  # slash-separated. macOS (Apple Silicon): case-insensitive names, /tmp as a
-  # symlink, and the only run of a darwin binary before release. macos-15, not
-  # macos-latest (macOS 26): the newer image's arm64 pool was too short on
-  # capacity to start the job (2026-12-23).
+  # lacrel-verify (verify/, Go). Windows too: the fixtures must keep their
+  # bytes there (.gitattributes) and paths must compare slash-separated. No
+  # macOS job for now: GitHub's Apple Silicon runners could not start one on
+  # this plan (2026-12-23); the darwin builds below are compiled, not run.
   verify:
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
