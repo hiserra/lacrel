@@ -103,6 +103,13 @@ builds the release as a draft, uploads every file, and publishes it last. A
 re-run reuses a leftover draft. A release that is already published cannot be
 repaired; ship the next version instead.
 
+If `publish` stays "queued" for more than a few minutes and the run page has
+no "Review deployments" button, GitHub did not create the approval request
+(this happened once, on 0.1.0a7). Cancel the run, then use "Re-run failed
+jobs": finished jobs and their files are kept, and the re-run asks for the
+`pypi` approval again. Nothing has reached PyPI at that point, so the re-run
+cannot upload twice.
+
 The golden tests pin the tool version, so a version bump alone never changes
 `tests/golden/`.
 
