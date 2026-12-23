@@ -82,7 +82,9 @@ trusted publishers on PyPI and TestPyPI name this repo, `release.yml` and
 `verify-binaries` job builds `lacrel-verify` for every target, signs each
 binary and `SHA256SUMS` with Sigstore under the workflow identity, and
 attaches them to a GitHub Release whose notes are the version's
-`CHANGELOG.md` section.
+`CHANGELOG.md` section. A version bump must therefore rename
+`## [Unreleased]` to `## [<version>]`: on a tag, `build` fails before
+anything is published if that section is missing or the Go tests fail.
 
 The golden tests pin the tool version, so a version bump alone never changes
 `tests/golden/`.

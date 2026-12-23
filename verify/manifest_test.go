@@ -14,7 +14,7 @@ func TestGoldenManifestsPass(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m, err := loadManifest(r)
+		m, _, err := loadManifest(r)
 		if err != nil {
 			t.Fatalf("%s: %v", pkg, err)
 		}
@@ -77,7 +77,7 @@ func TestTopFolderSignatureFilesSkipped(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer r.Close()
-	m, err := loadManifest(r)
+	m, _, err := loadManifest(r)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"unicode"
 )
 
 // version is set at release build time with -ldflags "-X main.version=...".
@@ -99,7 +101,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			f = unreadable(positional[0], err.Error())
 		}
 		// One line, whatever a library error contains.
-		fmt.Fprintf(stderr, "FAIL %s\n", strings.Join(strings.Fields(f.Error()), " "))
+		fmt.Fprintf(stderr, "FAIL %s\n", printable(strings.Join(strings.Fields(f.Error()), " ")))
 		return f.code
 	}
 	signed := ""
@@ -108,6 +110,21 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "OK %s: %d files, %d events, chain tip %s%s\n", s.pkg, s.files, s.events, s.tip, signed)
 	return 0
+}
+
+// printable escapes characters a terminal would act on (ESC and other
+// controls), so a file name in the package cannot rewrite the output line.
+func printable(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsPrint(r) {
+			b.WriteRune(r)
+		} else {
+			q := strconv.QuoteRune(r)
+			b.WriteString(q[1 : len(q)-1])
+		}
+	}
+	return b.String()
 }
 
 func verifyPackage(path string, opts options) (*summary, error) {
@@ -120,7 +137,7 @@ func verifyPackage(path string, opts options) (*summary, error) {
 	}
 	defer r.Close()
 
-	m, err := loadManifest(r)
+	m, manifestBytes, err := loadManifest(r)
 	if err != nil {
 		return nil, err
 	}
@@ -137,16 +154,20 @@ func verifyPackage(path string, opts options) (*summary, error) {
 	if err := checkRawRefs(m, events); err != nil {
 		return nil, err
 	}
-	signer, err := checkSignatures(r, path, m, opts)
+	signer, err := checkSignatures(r, path, m, manifestBytes, opts)
 	if err != nil {
 		return nil, err
 	}
 	return &summary{pkg: m.Package, files: len(m.Files), events: len(events), tip: tip, signer: signer}, nil
 }
 
-// checkSignatures checks signature.bundle when present and fails closed on
-// inputs this version cannot check yet (detached files, witnessing).
-func checkSignatures(r *os.Root, path string, m *manifest, opts options) (string, error) {
+// bundleChecker is checkBundle; tests replace it to see the digest.
+var bundleChecker = checkBundle
+
+// checkSignatures checks signature.bundle over manifestBytes (the bytes the
+// other checks parsed) when present, and fails closed on inputs this
+// version cannot check yet (detached files, witnessing).
+func checkSignatures(r *os.Root, path string, m *manifest, manifestBytes []byte, opts options) (string, error) {
 	present := func(name string) bool { _, err := r.Lstat(name); return err == nil }
 	signer := ""
 	switch {
@@ -158,13 +179,9 @@ func checkSignatures(r *os.Root, path string, m *manifest, opts options) (string
 		if err != nil {
 			return "", err
 		}
-		data, err := r.ReadFile("manifest.json")
-		if err != nil {
-			return "", unreadable("manifest.json", fmt.Sprintf("unreadable (%v)", err))
-		}
-		digest := sha256.Sum256(data)
+		digest := sha256.Sum256(manifestBytes)
 		// checkFiles already rejected a signature.bundle that is not a regular file.
-		if err := checkBundle(filepath.Join(path, "signature.bundle"), digest[:], tm, opts.issuer, opts.identity); err != nil {
+		if err := bundleChecker(filepath.Join(path, "signature.bundle"), digest[:], tm, opts.issuer, opts.identity); err != nil {
 			return "", fail("signature.bundle", err.Error())
 		}
 		signer = opts.identity

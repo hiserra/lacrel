@@ -3,13 +3,15 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -37,30 +39,40 @@ type manifest struct {
 
 var requiredKeys = []string{"algorithm", "files", "file_count", "total_bytes", "chain_tip", "event_count", "package"}
 
-// loadManifest reads manifest.json. Anything that stops the verifier from
-// starting is exit 2.
-func loadManifest(r *os.Root) (*manifest, error) {
+// packageName is the writer's rule (src/lacrel/package.py). The name is
+// printed on the OK line, so nothing else may pass.
+var packageName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
+
+// loadManifest reads manifest.json once and returns it with the exact bytes
+// it was parsed from, so a signature is checked over what was checked.
+// Keys match exactly (encoding/json/v2), as in RFC 8785 readers: a key that
+// differs only in case is an unknown key, and a duplicate key is an error.
+// Anything that stops the verifier from starting is exit 2.
+func loadManifest(r *os.Root) (*manifest, []byte, error) {
 	data, err := r.ReadFile("manifest.json")
 	if err != nil {
-		return nil, unreadable("manifest.json", fmt.Sprintf("unreadable (%v)", err))
+		return nil, nil, unreadable("manifest.json", fmt.Sprintf("unreadable (%v)", err))
 	}
-	var keys map[string]json.RawMessage
+	var keys map[string]jsontext.Value
 	if err := json.Unmarshal(data, &keys); err != nil {
-		return nil, unreadable("manifest.json", fmt.Sprintf("unreadable (%v)", err))
+		return nil, nil, unreadable("manifest.json", fmt.Sprintf("unreadable (%v)", err))
 	}
 	for _, k := range requiredKeys {
 		if _, ok := keys[k]; !ok {
-			return nil, unreadable("manifest.json", fmt.Sprintf("unreadable (no %q)", k))
+			return nil, nil, unreadable("manifest.json", fmt.Sprintf("unreadable (no %q)", k))
 		}
 	}
 	var m manifest
 	if err := json.Unmarshal(data, &m); err != nil {
-		return nil, unreadable("manifest.json", fmt.Sprintf("unreadable (%v)", err))
+		return nil, nil, unreadable("manifest.json", fmt.Sprintf("unreadable (%v)", err))
 	}
 	if m.Algorithm != "sha256" {
-		return nil, fail("manifest.json", fmt.Sprintf("algorithm %s is not sha256", m.Algorithm))
+		return nil, nil, fail("manifest.json", fmt.Sprintf("algorithm %s is not sha256", m.Algorithm))
 	}
-	return &m, nil
+	if !packageName.MatchString(m.Package) {
+		return nil, nil, fail("manifest.json", fmt.Sprintf("package %q is not a valid package name", m.Package))
+	}
+	return &m, data, nil
 }
 
 // safePath reports whether a manifest path stays inside the package on

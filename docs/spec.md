@@ -425,6 +425,11 @@ skipped.
   non-regular files (symlinks are never followed), missing, unlisted,
   size- and hash-mismatched files, the chain, the manifest totals,
   `raw_ref`, then the signature files.
+- JSON keys match exactly, as RFC 8785 writes them: a key that differs
+  only in case is an unknown key, and a duplicate key makes the file
+  unreadable. `package` must match the writer's name rule
+  (`^[a-z0-9][a-z0-9-]{0,63}$`), and control characters in a FAIL line are
+  escaped, so package content cannot rewrite the verifier's output.
 - An input the verifier cannot check yet fails closed: a present file or
   flag it does not know is exit 1 or exit 2, never a silent pass. A package
   with no events fails (`package` never seals an empty store).

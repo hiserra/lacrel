@@ -28,5 +28,7 @@ def test_every_case_has_a_folder_and_an_expectation():
 def test_resealed_cases_pass_the_manifest_check():
     # Proves the reseal worked, so the failure must come from the chain or refs.
     for case in ("event-edited-resealed", "events-reordered-resealed",
-                 "chain-event-id-resealed", "raw-ref-dangling-resealed"):
+                 "chain-event-id-resealed", "raw-ref-dangling-resealed",
+                 "chain-extra-entry-resealed", "chain-prev-hash-resealed",
+                 "raw-ref-key-case-resealed", "chain-key-case-resealed"):
         assert manifest_problems(TAMPER / case) == []
