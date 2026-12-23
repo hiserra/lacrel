@@ -22,6 +22,16 @@ package (the golden fixtures) is a format change.
   and Windows, the `lacrel` wheel and sdist (the same files as on PyPI),
   `SHA256SUMS`, and a Sigstore bundle per file.
 
+### Spec
+
+- `docs/spec.md` decides how `lacrel-verify` will check `signature.json` and
+  `notary-receipt.json`: pure ML-DSA-87 with an empty context via Go's
+  standard library `crypto/mldsa`, ECDSA P-384 via `crypto/ecdsa`, PEM
+  `PUBLIC KEY` key lists, and RFC 3161 tokens via
+  `sigstore/timestamp-authority`, already part of `sigstore-go`. No new
+  code enters the binary. The empty context is to be confirmed with a
+  signature from the first signer key.
+
 ### Release workflow
 
 - Re-running the `tag` job after it created the tag but failed to start the

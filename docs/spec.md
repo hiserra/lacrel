@@ -248,11 +248,29 @@ Verification and trust boundary for `"lineage"`:
     witness's own record, which shows that a signature or receipt was
     issued for that manifest digest. A package cannot vouch for its own
     signatures.
-  - **Open before `lacrel-verify` implements `signature.json`:** choose
-    the Go library for ML-DSA-87 verification (a new dependency needs a
-    spec change). The bytes the RFC 3161 token covers and the `purpose`
-    payload field were confirmed with the first private signer on
-    2026-12-20.
+  - **Signature algorithms (decided 2026-12-23):** each entry is checked
+    over the exact `payload_b64` bytes described above.
+    - `PQ_SIGN_ML_DSA_87`: pure ML-DSA-87 (FIPS 204) with an empty
+      context string, checked with Go's standard library `crypto/mldsa`
+      (Go 1.27). Pre-hash ML-DSA (HashML-DSA) is not accepted. This
+      matches Google Cloud KMS `PQ_SIGN_ML_DSA_87`, which signs the data
+      itself with pure ML-DSA; its `_EXTERNAL_MU` variants produce the
+      same signatures. Google's documentation does not name the context;
+      the empty context is inferred from its statement that standard
+      verifiers (Tink, BoringSSL, OpenSSL) check these signatures with
+      the public key alone. A signature from the first signer key
+      confirms it before `lacrel-verify` checks `signature.json`, and
+      becomes a test fixture.
+    - `EC_SIGN_P384_SHA384`: ECDSA P-384 over SHA-384, signature in
+      ASN.1 DER, checked with `crypto/ecdsa`.
+    - `public_key_pem` is a PEM `PUBLIC KEY` block (SubjectPublicKeyInfo),
+      read with `crypto/x509.ParsePKIXPublicKey`, which returns P-384 and
+      ML-DSA keys. Cloud KMS returns ML-DSA public keys in this form.
+    - The RFC 3161 token is checked with
+      `github.com/sigstore/timestamp-authority/v2`, which `sigstore-go`
+      already uses for the same job, so it adds no code to the binary.
+    The bytes the RFC 3161 token covers and the `purpose` payload field
+    were confirmed with the first private signer on 2026-12-20.
 - Independent witnessing (`witness.jsonl`):
   - **Threat scope:** local sealing proves content was unchanged *after*
     export, but does not stop a signer holding their own key from
@@ -449,7 +467,9 @@ skipped.
 - Dependencies (allowlist): Python — `click`, `rfc8785` (Trail of Bits,
   Apache-2.0) for canonical JSON, `pydantic` for schema, `sigstore` as the
   optional extra `lacrel[sigstore]`, `pytest` for tests. Go —
-  `sigstore-go` and the standard library. Nothing AGPL, BSL, or PolyForm.
+  `sigstore-go`, the standard library, and
+  `github.com/sigstore/timestamp-authority/v2` for RFC 3161 tokens (a
+  `sigstore-go` dependency already). Nothing AGPL, BSL, or PolyForm.
   Nothing else without a spec change.
 - TDD: every behavior lands test-first. Golden fixtures pin the package
   format; a change to them is a format change. The fixtures are shared:
