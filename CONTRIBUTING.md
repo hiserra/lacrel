@@ -89,14 +89,14 @@ the protected environment `pypi`, which waits for a reviewer. The publish
 action adds PEP 740 sigstore attestations under the workflow's identity. The
 trusted publishers on PyPI and TestPyPI name this repo, `release.yml` and
 `pypi` or `testpypi`: renaming any of them breaks publishing. After PyPI, the
-`verify-binaries` job builds `lacrel-verify` for every target, signs each
-binary and `SHA256SUMS` with Sigstore under the workflow identity, and
-attaches them to a GitHub Release whose notes are the version's
-`CHANGELOG.md` section. A version bump must therefore rename
+`github-release` job builds `lacrel-verify` for every target, adds the
+wheel and sdist PyPI got, signs each file and `SHA256SUMS` with Sigstore
+under the workflow identity, and attaches them to a GitHub Release whose
+notes are the version's `CHANGELOG.md` section. A version bump must therefore rename
 `## [Unreleased]` to `## [<version>]`: on a tag, `build` fails before
 anything is published if that section is missing or the Go tests fail. If
-`verify-binaries` fails after PyPI, use "Re-run failed jobs": it keeps the
-successful publish and retries only the binaries.
+`github-release` fails after PyPI, use "Re-run failed jobs": it keeps the
+successful publish and retries only the GitHub Release.
 
 The golden tests pin the tool version, so a version bump alone never changes
 `tests/golden/`.

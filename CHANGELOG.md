@@ -18,8 +18,9 @@ package (the golden fixtures) is a format change.
   until a later release checks them.
 - `tests/tamper/`: broken copies of a golden package, with the exit code and
   reason every verifier must report (`tests/tamper/cases.json`).
-- Each release attaches `lacrel-verify` for Linux, macOS and Windows, with
-  `SHA256SUMS` and a Sigstore bundle per file, to a GitHub Release.
+- Each release gets a GitHub Release with `lacrel-verify` for Linux, macOS
+  and Windows, the `lacrel` wheel and sdist (the same files as on PyPI),
+  `SHA256SUMS`, and a Sigstore bundle per file.
 
 ### Release workflow
 
