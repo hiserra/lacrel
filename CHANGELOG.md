@@ -7,6 +7,14 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+### Release workflow
+
+- The GitHub Release is built as a draft, filled with every file, then
+  published. The repository has immutable releases on, and 0.1.0a6's release
+  was published before its first upload, so it has no files (PyPI has the
+  0.1.0a6 wheel and sdist). Alpha, beta and rc versions are now marked as
+  pre-releases.
+
 ## [0.1.0a6] - 2026-12-23
 
 ### Added

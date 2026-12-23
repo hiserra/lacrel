@@ -97,7 +97,11 @@ notes are the version's `CHANGELOG.md` section. A version bump must therefore re
 `## [Unreleased]` to `## [<version>]`: on a tag, `build` fails before
 anything is published if that section is missing or the Go tests fail. If
 `github-release` fails after PyPI, use "Re-run failed jobs": it keeps the
-successful publish and retries only the GitHub Release.
+successful publish and retries only the GitHub Release. Immutable releases are
+on, so a published GitHub Release can never gain or change files: the job
+builds the release as a draft, uploads every file, and publishes it last. A
+re-run reuses a leftover draft. A release that is already published cannot be
+repaired; ship the next version instead.
 
 The golden tests pin the tool version, so a version bump alone never changes
 `tests/golden/`.
