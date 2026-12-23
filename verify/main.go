@@ -108,5 +108,15 @@ func verifyPackage(path string) (*summary, error) {
 	if err := checkFiles(r, m); err != nil {
 		return nil, err
 	}
-	return &summary{pkg: m.Package, files: len(m.Files), events: int(m.EventCount), tip: m.ChainTip}, nil
+	tip, events, err := checkChain(r)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkTotals(m, tip, len(events)); err != nil {
+		return nil, err
+	}
+	if err := checkRawRefs(m, events); err != nil {
+		return nil, err
+	}
+	return &summary{pkg: m.Package, files: len(m.Files), events: len(events), tip: tip}, nil
 }
