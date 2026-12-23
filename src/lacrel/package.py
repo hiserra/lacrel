@@ -9,11 +9,11 @@ from . import canonical, chain, index, manifest, mapping, readme, trace
 from .errors import EvidenceError
 from .store import Store
 
-NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 
 
 def check_name(name: str, data_class: str) -> None:
-    if not NAME.match(name):
+    if not NAME.fullmatch(name):
         raise EvidenceError(f"bad --name {name!r}: use lowercase letters, digits, and '-'")
     if not data_class.strip() or "\n" in data_class:
         raise EvidenceError("--data-class must be one non-empty line")

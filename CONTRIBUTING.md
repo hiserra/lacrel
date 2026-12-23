@@ -30,6 +30,35 @@ captured from a live agentgateway v1.7.0 run with fictional keys and tenants.
 `schema.sql` beside it is that version's table definition; the tests build a
 throwaway SQLite database from both, so no binary database is committed.
 
+`lacrel-verify` is a Go module in `verify/` (Go 1.27.5 or later):
+
+```bash
+cd verify
+go vet ./... && go test ./...
+go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+```
+
+CI runs the same four commands. The two tools are built from source, because
+the prebuilt golangci-lint binaries are built with an older Go than this
+module targets. Bump their versions in `ci.yml`, `release.yml` and here
+together. If govulncheck reports a standard-library vulnerability, raise the
+`go` line in `verify/go.mod` to the Go release that fixes it (CI and release
+builds use exactly that version), and the version in this file and
+`README.md` with it.
+
+Its tests run against the same fixtures as the Python tests: every package in
+`tests/golden/` must pass, and every case in `tests/tamper/` must fail with the
+exit code and reason in `tests/tamper/cases.json`. After a format change,
+regenerate the golden packages, then the tamper set with
+`.venv/bin/python tests/make_tamper.py`, and commit both.
+
+`verify/trusted_root.json` is the Sigstore public-good trusted root built into
+the binary. Refresh it from the Sigstore TUF repository with
+`cd verify && go run ./internal/refreshroot` when Sigstore rotates keys.
+Go dependencies are limited to `sigstore-go` and the standard library
+(`docs/spec.md`, Global constraints).
+
 ## Releases
 
 Releases are built and published only by `.github/workflows/release.yml`,
@@ -59,7 +88,15 @@ the tag equals `v` plus the built version. It then uploads to TestPyPI
 the protected environment `pypi`, which waits for a reviewer. The publish
 action adds PEP 740 sigstore attestations under the workflow's identity. The
 trusted publishers on PyPI and TestPyPI name this repo, `release.yml` and
-`pypi` or `testpypi`: renaming any of them breaks publishing.
+`pypi` or `testpypi`: renaming any of them breaks publishing. After PyPI, the
+`verify-binaries` job builds `lacrel-verify` for every target, signs each
+binary and `SHA256SUMS` with Sigstore under the workflow identity, and
+attaches them to a GitHub Release whose notes are the version's
+`CHANGELOG.md` section. A version bump must therefore rename
+`## [Unreleased]` to `## [<version>]`: on a tag, `build` fails before
+anything is published if that section is missing or the Go tests fail. If
+`verify-binaries` fails after PyPI, use "Re-run failed jobs": it keeps the
+successful publish and retries only the binaries.
 
 The golden tests pin the tool version, so a version bump alone never changes
 `tests/golden/`.

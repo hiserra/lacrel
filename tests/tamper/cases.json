@@ -1,0 +1,82 @@
+{
+  "algorithm-md5": {
+    "exit": 1,
+    "reason": "manifest.json: algorithm md5 is not sha256"
+  },
+  "chain-event-id-resealed": {
+    "exit": 1,
+    "reason": "chain.jsonl: entry 1 does not match events.jsonl"
+  },
+  "chain-extra-entry-resealed": {
+    "exit": 1,
+    "reason": "chain.jsonl: 4 entries for 3 events"
+  },
+  "chain-key-case-resealed": {
+    "exit": 1,
+    "reason": "chain.jsonl: entry 1 does not match events.jsonl"
+  },
+  "chain-prev-hash-resealed": {
+    "exit": 1,
+    "reason": "chain.jsonl: entry 2 does not match events.jsonl"
+  },
+  "event-count-stale": {
+    "exit": 1,
+    "reason": "manifest.json: event_count 3, found 2"
+  },
+  "event-deleted-resealed": {
+    "exit": 1,
+    "reason": "manifest.json: chain_tip does not match chain.jsonl"
+  },
+  "event-edited": {
+    "exit": 1,
+    "reason": "events.jsonl: sha256 mismatch"
+  },
+  "event-edited-resealed": {
+    "exit": 1,
+    "reason": "chain.jsonl: entry 2 does not match events.jsonl"
+  },
+  "events-reordered-resealed": {
+    "exit": 1,
+    "reason": "chain.jsonl: entry 1 does not match events.jsonl"
+  },
+  "file-added": {
+    "exit": 1,
+    "reason": "raw/agentgateway/extra.json: not in manifest"
+  },
+  "file-count-wrong": {
+    "exit": 1,
+    "reason": "manifest.json: file_count 8, found 7"
+  },
+  "file-removed": {
+    "exit": 1,
+    "reason": "raw/agentgateway/29366602-c427-5c25-a6d3-650cb3b1671f.json: missing"
+  },
+  "manifest-key-case": {
+    "exit": 1,
+    "reason": "manifest.json: witness_required is not supported by this lacrel-verify version"
+  },
+  "manifest-missing": {
+    "exit": 2,
+    "reason": "manifest.json: unreadable"
+  },
+  "manifest-not-json": {
+    "exit": 2,
+    "reason": "manifest.json: unreadable"
+  },
+  "manifest-unsafe-path": {
+    "exit": 1,
+    "reason": "../outside.txt: unsafe path in manifest"
+  },
+  "raw-ref-dangling-resealed": {
+    "exit": 1,
+    "reason": "events.jsonl: line 1 raw_ref raw/agentgateway/does-not-exist.json is not in manifest"
+  },
+  "raw-ref-key-case-resealed": {
+    "exit": 1,
+    "reason": "events.jsonl: line 1 raw_ref raw/agentgateway/does-not-exist.json is not in manifest"
+  },
+  "total-bytes-wrong": {
+    "exit": 1,
+    "reason": "manifest.json: total_bytes"
+  }
+}
