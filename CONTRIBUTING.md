@@ -84,7 +84,9 @@ binary and `SHA256SUMS` with Sigstore under the workflow identity, and
 attaches them to a GitHub Release whose notes are the version's
 `CHANGELOG.md` section. A version bump must therefore rename
 `## [Unreleased]` to `## [<version>]`: on a tag, `build` fails before
-anything is published if that section is missing or the Go tests fail.
+anything is published if that section is missing or the Go tests fail. If
+`verify-binaries` fails after PyPI, use "Re-run failed jobs": it keeps the
+successful publish and retries only the binaries.
 
 The golden tests pin the tool version, so a version bump alone never changes
 `tests/golden/`.

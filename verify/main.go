@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -69,11 +70,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		flags.PrintDefaults()
 	}
 
-	// Flags may come before or after the package path.
+	// Flags may come before or after the package path. Exit 0 means
+	// "verified", so help or version next to anything else is a usage error.
+	nargs := len(args)
 	var positional []string
 	for {
 		if err := flags.Parse(args); err != nil {
-			if errors.Is(err, flag.ErrHelp) {
+			if errors.Is(err, flag.ErrHelp) && nargs == 1 {
 				return 0
 			}
 			return 2
@@ -85,11 +88,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		positional = append(positional, args[0])
 		args = args[1:]
 	}
-	if *showVersion {
+	if *showVersion && nargs == 1 {
 		fmt.Fprintf(stdout, "lacrel-verify %s\n", version)
 		return 0
 	}
-	if len(positional) != 1 {
+	if *showVersion || len(positional) != 1 {
 		flags.Usage()
 		return 2
 	}
@@ -110,6 +113,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stdout, "OK %s: %d files, %d events, chain tip %s%s\n", s.pkg, s.files, s.events, s.tip, signed)
 	return 0
+}
+
+// inside reports whether file resolves to a path within dir.
+func inside(dir, file string) bool {
+	resolve := func(p string) string {
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			p = real
+		}
+		abs, _ := filepath.Abs(p)
+		return abs
+	}
+	rel, err := filepath.Rel(resolve(dir), resolve(file))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // printable escapes characters a terminal would act on (ESC and other
@@ -168,12 +184,17 @@ var bundleChecker = checkBundle
 // other checks parsed) when present, and fails closed on inputs this
 // version cannot check yet (detached files, witnessing).
 func checkSignatures(r *os.Root, path string, m *manifest, manifestBytes []byte, opts options) (string, error) {
-	present := func(name string) bool { _, err := r.Lstat(name); return err == nil }
+	// Only "does not exist" is absence; any other error counts as present,
+	// so the file's own check then fails instead of being skipped.
+	present := func(name string) bool { _, err := r.Lstat(name); return !errors.Is(err, fs.ErrNotExist) }
 	signer := ""
 	switch {
 	case present("signature.bundle"):
 		if opts.identity == "" || opts.issuer == "" {
 			return "", fail("signature.bundle", "--identity and --issuer are required")
+		}
+		if opts.trustedRoot != "" && inside(path, opts.trustedRoot) {
+			return "", unreadable("--trusted-root", "inside the package (a package cannot supply its own trust root)")
 		}
 		tm, err := loadTrustedRoot(opts.trustedRoot)
 		if err != nil {

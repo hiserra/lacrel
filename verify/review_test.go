@@ -130,3 +130,30 @@ func TestFailLineEscapesControlCharacters(t *testing.T) {
 		t.Errorf("exit %d, stderr %q", code, errOut)
 	}
 }
+
+// Exit 0 means "verified". Help or version output next to a package path
+// must not look like a pass to a script that reads only the exit code.
+func TestHelpOrVersionWithPackageIsNotAPass(t *testing.T) {
+	pkg := northGolden(t)
+	for _, args := range [][]string{{"--version", pkg}, {pkg, "--version"}, {"-h", pkg}, {pkg, "-h"}} {
+		if code, _, _ := runCLI(args...); code != 2 {
+			t.Errorf("%q: exit %d, want 2", args, code)
+		}
+	}
+	if code, _, _ := runCLI("-h"); code != 0 {
+		t.Errorf("-h alone: exit %d, want 0", code)
+	}
+}
+
+// A package cannot supply its own trust anchor, even when the auditor is
+// told to pass a root that ships inside it.
+func TestTrustedRootInsidePackageRejected(t *testing.T) {
+	fakeBundle(t, nil)
+	pkg := signedCopy(t)
+	for _, root := range []string{filepath.Join(pkg, "events.jsonl"), filepath.Join(pkg, ".", "raw", "..", "chain.jsonl")} {
+		code, out, errOut := runCLI("--identity", testIdentity, "--issuer", testIssuer, "--trusted-root", root, pkg)
+		if code != 2 || out != "" || !strings.Contains(errOut, "--trusted-root: inside the package") {
+			t.Errorf("%s: exit %d, out %q, err %q", root, code, out, errOut)
+		}
+	}
+}

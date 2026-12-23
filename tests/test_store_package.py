@@ -189,7 +189,8 @@ def test_existing_target_is_an_error(tmp_path):
 
 
 @pytest.mark.parametrize("kw", [
-    {"name": "Bad Name"}, {"date": "2026-11-23"}, {"date": "20261340"}, {"data_class": ""},
+    {"name": "Bad Name"}, {"name": "longhorn\n"}, {"date": "2026-11-23"}, {"date": "20261340"},
+    {"data_class": ""},
 ])
 def test_bad_package_arguments(tmp_path, kw):
     store = tmp_path / "store"
