@@ -7,13 +7,23 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+## [0.1.0a7] - 2026-12-23
+
+### Added
+
+- The first GitHub Release with files: `lacrel-verify` for Linux, macOS and
+  Windows, the `lacrel` wheel and sdist, `SHA256SUMS`, and a Sigstore bundle
+  per file. What `lacrel-verify` checks is listed under 0.1.0a6; README.md,
+  "Verify a package", shows how to check a download.
+
 ### Release workflow
 
 - The GitHub Release is built as a draft, filled with every file, then
   published. The repository has immutable releases on, and 0.1.0a6's release
   was published before its first upload, so it has no files (PyPI has the
   0.1.0a6 wheel and sdist). Alpha, beta and rc versions are now marked as
-  pre-releases.
+  pre-releases. Release runs for the same tag no longer overlap, and a
+  re-run passes when the published release already holds every file.
 
 ## [0.1.0a6] - 2026-12-23
 
@@ -182,6 +192,7 @@ First pre-release.
   pushed `v*` tag on `main` publishes it to TestPyPI, then to PyPI, through
   trusted publishing with PEP 740 attestations.
 
+[0.1.0a7]: https://github.com/hiserra/lacrel/compare/v0.1.0a6...v0.1.0a7
 [0.1.0a6]: https://github.com/hiserra/lacrel/compare/v0.1.0a5...v0.1.0a6
 [0.1.0a5]: https://github.com/hiserra/lacrel/compare/v0.1.0a4...v0.1.0a5
 [0.1.0a4]: https://github.com/hiserra/lacrel/compare/v0.1.0a3...v0.1.0a4
