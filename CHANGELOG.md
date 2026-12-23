@@ -7,6 +7,8 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+## [0.1.0a6] - 2026-12-23
+
 ### Added
 
 - `lacrel-verify`, a static Go binary (`verify/`) that checks a sealed
@@ -21,6 +23,11 @@ package (the golden fixtures) is a format change.
 - Each release gets a GitHub Release with `lacrel-verify` for Linux, macOS
   and Windows, the `lacrel` wheel and sdist (the same files as on PyPI),
   `SHA256SUMS`, and a Sigstore bundle per file.
+
+### Fixed
+
+- `package` and `map` rejected a bad `--name`, except one that ended in a
+  newline (`$` matched before it). The name now has to match in full.
 
 ### Spec
 
@@ -38,6 +45,11 @@ package (the golden fixtures) is a format change.
   release run now starts the run again, in place of reporting "already
   exists" and releasing nothing. A tag on another commit is still left
   alone.
+- On a tag, `build` checks that `CHANGELOG.md` has a section for the version
+  and runs the `lacrel-verify` tests and `govulncheck` before anything is
+  published. A missing section or a failing Go check now stops the release
+  before PyPI. A failure in the GitHub Release step, which runs after PyPI,
+  is retried with "Re-run failed jobs".
 
 ## [0.1.0a5] - 2026-12-20
 
@@ -162,6 +174,7 @@ First pre-release.
   pushed `v*` tag on `main` publishes it to TestPyPI, then to PyPI, through
   trusted publishing with PEP 740 attestations.
 
+[0.1.0a6]: https://github.com/hiserra/lacrel/compare/v0.1.0a5...v0.1.0a6
 [0.1.0a5]: https://github.com/hiserra/lacrel/compare/v0.1.0a4...v0.1.0a5
 [0.1.0a4]: https://github.com/hiserra/lacrel/compare/v0.1.0a3...v0.1.0a4
 [0.1.0a3]: https://github.com/hiserra/lacrel/compare/v0.1.0a2...v0.1.0a3
