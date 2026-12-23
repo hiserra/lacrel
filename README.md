@@ -116,6 +116,11 @@ no Python, account or network. Each release attaches the binaries,
 `SHA256SUMS`, and a Sigstore bundle (`.sigstore.json`) for every file, signed
 by the release workflow.
 
+The binaries are not yet signed with an Apple or Microsoft certificate. A copy
+downloaded in a browser is blocked by macOS Gatekeeper and may be blocked by
+Windows SmartScreen or Smart App Control. Download with `curl -fLO <url>`
+instead, then check it as below and `chmod +x` it on Linux and macOS.
+
 ```bash
 # Check the download (sigstore: pip install sigstore)
 sigstore verify identity --bundle SHA256SUMS.sigstore.json SHA256SUMS \
