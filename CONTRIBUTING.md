@@ -30,7 +30,7 @@ captured from a live agentgateway v1.7.0 run with fictional keys and tenants.
 `schema.sql` beside it is that version's table definition; the tests build a
 throwaway SQLite database from both, so no binary database is committed.
 
-`lacrel-verify` is a Go module in `verify/` (Go 1.27.3 or later):
+`lacrel-verify` is a Go module in `verify/` (Go 1.27.5 or later):
 
 ```bash
 cd verify
@@ -42,7 +42,10 @@ go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 CI runs the same four commands. The two tools are built from source, because
 the prebuilt golangci-lint binaries are built with an older Go than this
 module targets. Bump their versions in `ci.yml`, `release.yml` and here
-together.
+together. If govulncheck reports a standard-library vulnerability, raise the
+`go` line in `verify/go.mod` to the Go release that fixes it (CI and release
+builds use exactly that version), and the version in this file and
+`README.md` with it.
 
 Its tests run against the same fixtures as the Python tests: every package in
 `tests/golden/` must pass, and every case in `tests/tamper/` must fail with the

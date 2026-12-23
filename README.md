@@ -140,7 +140,7 @@ with `signature.json`, `notary-receipt.json` or `"witness_required": true`
 fails (exit 1) until `lacrel-verify` can check those.
 
 To build it yourself: `cd verify && CGO_ENABLED=0 go build -o lacrel-verify .`
-(Go 1.27.3 or later).
+(Go 1.27.5 or later).
 
 ## Package format
 
