@@ -112,9 +112,10 @@ until 0.1.0. For optional public keyless Sigstore signing, install the extra
 ## Verify a package
 
 `lacrel-verify` is one static binary for Linux, macOS and Windows. It needs
-no Python, account or network. Each release attaches the binaries,
-`SHA256SUMS`, and a Sigstore bundle (`.sigstore.json`) for every file, signed
-by the release workflow.
+no Python, account or network. Each release attaches the binaries, the
+`lacrel` wheel and sdist (the same files as on PyPI), `SHA256SUMS`, and a
+Sigstore bundle (`.sigstore.json`) for every file, signed by the release
+workflow.
 
 The binaries are not yet signed with an Apple or Microsoft certificate. A copy
 downloaded in a browser is blocked by macOS Gatekeeper and may be blocked by
