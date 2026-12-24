@@ -92,8 +92,8 @@ func TestUsage(t *testing.T) {
 	if code, _, _ := runCLI("a", "b"); code != 2 {
 		t.Errorf("two args: exit %d, want 2", code)
 	}
-	if code, _, _ := runCLI("--signing-keys", "x", "pkg"); code != 2 {
-		t.Errorf("part-2 flag: exit %d, want 2", code)
+	if code, _, _ := runCLI("--witness-root", "x", "pkg"); code != 2 {
+		t.Errorf("witness flag (not defined yet): exit %d, want 2", code)
 	}
 	code, out, _ := runCLI("--version")
 	if code != 0 || strings.TrimSpace(out) != "lacrel-verify dev" {

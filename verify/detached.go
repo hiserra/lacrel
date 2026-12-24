@@ -2,11 +2,16 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"strings"
+	"time"
 )
 
 // envelopeSpec is the only detached envelope version this verifier reads.
@@ -137,4 +142,90 @@ func decodePayload(b64 string) (*payload, error) {
 		return nil, errors.New("payload is not a JSON object")
 	}
 	return p, nil
+}
+
+// maxEnvelope caps how much of a detached file is read. A real envelope
+// (two signatures and a token) is a few KiB.
+const maxEnvelope = 256 << 10
+
+// checkDetached checks one detached file in the spec's order: the token's
+// chain and imprint, every key at the token's time, every signature, one
+// signature per algorithm with a valid key, then the payload. It returns
+// the key ids in envelope order and the token's time.
+func checkDetached(r *os.Root, name, purpose string, keys *keyList, tsa *tsaRoots, m *manifest, manifestBytes []byte) ([]string, time.Time, error) {
+	bad := func(format string, a ...any) error { return fail(name, fmt.Sprintf(format, a...)) }
+	f, err := r.Open(name)
+	if err != nil {
+		return nil, time.Time{}, bad("unreadable (%v)", err)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, maxEnvelope+1))
+	f.Close()
+	if err != nil {
+		return nil, time.Time{}, bad("unreadable (%v)", err)
+	}
+	if len(data) > maxEnvelope {
+		return nil, time.Time{}, bad("not a lacrel-signature-v1 envelope: over 256 KiB")
+	}
+	e, err := parseEnvelope(data)
+	if err != nil {
+		return nil, time.Time{}, bad("not a lacrel-signature-v1 envelope: %v", err)
+	}
+
+	token, err := base64.StdEncoding.Strict().DecodeString(e.TSATokenB64)
+	if err != nil {
+		return nil, time.Time{}, bad("tsa_token_b64: not base64")
+	}
+	at, err := checkToken(token, e.canonicalWithoutToken(), tsa)
+	if err != nil {
+		return nil, time.Time{}, bad("tsa_token_b64: %v", err)
+	}
+	stamp := at.UTC().Format(time.RFC3339)
+
+	for _, s := range e.Signatures {
+		if s.Algorithm != algP384 && s.Algorithm != algMLDSA87 {
+			return nil, time.Time{}, bad("unknown algorithm %s", s.Algorithm)
+		}
+		k := keys.byKid[s.KeyID]
+		switch {
+		case k == nil:
+			return nil, time.Time{}, bad("key_id %s is not in the key list", s.KeyID)
+		case k.Algorithm != s.Algorithm:
+			return nil, time.Time{}, bad("key_id %s is a %s key, entry says %s", s.KeyID, k.Algorithm, s.Algorithm)
+		case !k.validAt(at):
+			return nil, time.Time{}, bad("key_id %s was not valid at %s", s.KeyID, stamp)
+		}
+	}
+
+	signed := map[string]bool{}
+	var kids []string
+	for _, s := range e.Signatures {
+		sig, err := base64.StdEncoding.Strict().DecodeString(s.SignatureB64)
+		if err != nil || verifySignature(s.Algorithm, keys.byKid[s.KeyID].pub, []byte(e.PayloadB64), sig) != nil {
+			return nil, time.Time{}, bad("signature by %s does not verify", s.KeyID)
+		}
+		signed[s.Algorithm] = true
+		kids = append(kids, s.KeyID)
+	}
+	// Deleting an entry must not pass: every algorithm with a key valid at
+	// the token's time needs a signature.
+	for _, k := range keys.keys {
+		if k.validAt(at) && !signed[k.Algorithm] {
+			return nil, time.Time{}, bad("no %s signature, but key %s was valid at %s", k.Algorithm, k.Kid, stamp)
+		}
+	}
+
+	p, err := decodePayload(e.PayloadB64)
+	if err != nil {
+		return nil, time.Time{}, bad("%v", err)
+	}
+	digest := sha256.Sum256(manifestBytes)
+	switch {
+	case p.Purpose != purpose:
+		return nil, time.Time{}, bad("purpose %q is not %q", p.Purpose, purpose)
+	case p.ManifestSHA256 != hex.EncodeToString(digest[:]):
+		return nil, time.Time{}, bad("manifest_sha256 does not match manifest.json")
+	case p.Package != m.Package:
+		return nil, time.Time{}, bad("package %q does not match manifest.json", p.Package)
+	}
+	return kids, at, nil
 }

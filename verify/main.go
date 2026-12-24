@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -38,10 +39,14 @@ func fail(file, check string) *failure { return &failure{code: 1, file: file, ch
 func unreadable(file, check string) *failure { return &failure{code: 2, file: file, check: check} }
 
 type options struct {
-	identity         string
-	issuer           string
-	trustedRoot      string
-	requireSignature bool
+	identity             string
+	issuer               string
+	trustedRoot          string
+	signingKeys          string
+	notaryKeys           string
+	tsaRoot              string
+	requireSignature     bool
+	requireNotaryReceipt bool
 }
 
 type summary struct {
@@ -49,7 +54,7 @@ type summary struct {
 	files  int
 	events int
 	tip    string
-	signer string
+	notes  []string // "signed by ...", one per signature file that passed
 }
 
 func main() {
@@ -64,7 +69,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	flags.StringVar(&opts.identity, "identity", "", "signer identity `email-or-URI` the signature.bundle certificate must carry")
 	flags.StringVar(&opts.issuer, "issuer", "", "OIDC issuer `URL` the signature.bundle certificate must carry")
 	flags.StringVar(&opts.trustedRoot, "trusted-root", "", "Sigstore trusted root `file` (default: the embedded public-good root)")
-	flags.BoolVar(&opts.requireSignature, "require-signature", false, "fail unless signature.bundle is present and valid")
+	flags.StringVar(&opts.signingKeys, "signing-keys", "", "signer's key list `file` for signature.json")
+	flags.StringVar(&opts.notaryKeys, "notary-keys", "", "witness's key list `file` for notary-receipt.json")
+	flags.StringVar(&opts.tsaRoot, "tsa-root", "", "RFC 3161 TSA certificate chain `file` (PEM) for signature.json and notary-receipt.json")
+	flags.BoolVar(&opts.requireSignature, "require-signature", false, "fail unless signature.bundle or signature.json is present and valid")
+	flags.BoolVar(&opts.requireNotaryReceipt, "require-notary-receipt", false, "fail unless notary-receipt.json is present and valid")
 	flags.Usage = func() {
 		fmt.Fprintln(stderr, "usage: lacrel-verify [flags] <package>")
 		flags.PrintDefaults()
@@ -107,11 +116,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "FAIL %s\n", printable(strings.Join(strings.Fields(f.Error()), " ")))
 		return f.code
 	}
-	signed := ""
-	if s.signer != "" {
-		signed = ", signed by " + s.signer
+	notes := ""
+	if len(s.notes) > 0 {
+		notes = ", " + strings.Join(s.notes, ", ")
 	}
-	fmt.Fprintf(stdout, "OK %s: %d files, %d events, chain tip %s%s\n", s.pkg, s.files, s.events, s.tip, signed)
+	fmt.Fprintf(stdout, "OK %s: %d files, %d events, chain tip %s%s\n", s.pkg, s.files, s.events, s.tip, notes)
 	return 0
 }
 
@@ -170,52 +179,82 @@ func verifyPackage(path string, opts options) (*summary, error) {
 	if err := checkRawRefs(m, events); err != nil {
 		return nil, err
 	}
-	signer, err := checkSignatures(r, path, m, manifestBytes, opts)
+	notes, err := checkSignatures(r, path, m, manifestBytes, opts)
 	if err != nil {
 		return nil, err
 	}
-	return &summary{pkg: m.Package, files: len(m.Files), events: len(events), tip: tip, signer: signer}, nil
+	return &summary{pkg: m.Package, files: len(m.Files), events: len(events), tip: tip, notes: notes}, nil
 }
 
 // bundleChecker is checkBundle; tests replace it to see the digest.
 var bundleChecker = checkBundle
 
-// checkSignatures checks signature.bundle over manifestBytes (the bytes the
-// other checks parsed) when present, and fails closed on inputs this
-// version cannot check yet (detached files, witnessing).
-func checkSignatures(r *os.Root, path string, m *manifest, manifestBytes []byte, opts options) (string, error) {
+// checkSignatures checks each signature file that is present, in a fixed
+// order: signature.bundle, signature.json, notary-receipt.json. A present
+// file whose inputs were not given fails. It returns one note per file.
+// witness_required still fails closed: this version cannot check it.
+func checkSignatures(r *os.Root, path string, m *manifest, manifestBytes []byte, opts options) ([]string, error) {
 	// Only "does not exist" is absence; any other error counts as present,
 	// so the file's own check then fails instead of being skipped.
 	present := func(name string) bool { _, err := r.Lstat(name); return !errors.Is(err, fs.ErrNotExist) }
-	signer := ""
-	switch {
-	case present("signature.bundle"):
+	var notes []string
+	if present("signature.bundle") {
 		if opts.identity == "" || opts.issuer == "" {
-			return "", fail("signature.bundle", "--identity and --issuer are required")
+			return nil, fail("signature.bundle", "--identity and --issuer are required")
 		}
 		if opts.trustedRoot != "" && inside(path, opts.trustedRoot) {
-			return "", unreadable("--trusted-root", "inside the package (a package cannot supply its own trust root)")
+			return nil, unreadable("--trusted-root", "inside the package (a package cannot supply its own trust root)")
 		}
 		tm, err := loadTrustedRoot(opts.trustedRoot)
 		if err != nil {
-			return "", err
+			return nil, err
 		}
 		digest := sha256.Sum256(manifestBytes)
 		// checkFiles already rejected a signature.bundle that is not a regular file.
 		if err := bundleChecker(filepath.Join(path, "signature.bundle"), digest[:], tm, opts.issuer, opts.identity); err != nil {
-			return "", fail("signature.bundle", err.Error())
+			return nil, fail("signature.bundle", err.Error())
 		}
-		signer = opts.identity
-	case opts.requireSignature:
-		return "", fail("signature.bundle", "missing (--require-signature)")
+		notes = append(notes, "signed by "+opts.identity)
 	}
-	for _, name := range []string{"signature.json", "notary-receipt.json"} {
-		if present(name) {
-			return "", fail(name, "not supported by this lacrel-verify version")
+
+	var tsa *tsaRoots
+	for _, d := range []struct{ name, purpose, flag, keysPath, verb string }{
+		{"signature.json", "package-signature", "--signing-keys", opts.signingKeys, "signed by"},
+		{"notary-receipt.json", "notary-receipt", "--notary-keys", opts.notaryKeys, "witnessed by"},
+	} {
+		if !present(d.name) {
+			continue
 		}
+		if d.keysPath == "" {
+			return nil, fail(d.name, d.flag+" is required")
+		}
+		if opts.tsaRoot == "" {
+			return nil, fail(d.name, "--tsa-root is required")
+		}
+		keys, err := loadKeyList(d.flag, d.keysPath, path)
+		if err != nil {
+			return nil, err
+		}
+		if tsa == nil {
+			if tsa, err = loadTSARoots(opts.tsaRoot, path); err != nil {
+				return nil, err
+			}
+		}
+		kids, at, err := checkDetached(r, d.name, d.purpose, keys, tsa, m, manifestBytes)
+		if err != nil {
+			return nil, err
+		}
+		notes = append(notes, fmt.Sprintf("%s %s at %s", d.verb, strings.Join(kids, " + "), at.UTC().Format(time.RFC3339)))
+	}
+
+	if opts.requireSignature && !present("signature.bundle") && !present("signature.json") {
+		return nil, fail("--require-signature", "no signature.bundle or signature.json")
+	}
+	if opts.requireNotaryReceipt && !present("notary-receipt.json") {
+		return nil, fail("--require-notary-receipt", "no notary-receipt.json")
 	}
 	if m.WitnessRequired {
-		return "", fail("manifest.json", "witness_required is not supported by this lacrel-verify version")
+		return nil, fail("manifest.json", "witness_required is not supported by this lacrel-verify version")
 	}
-	return signer, nil
+	return notes, nil
 }

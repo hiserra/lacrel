@@ -449,12 +449,15 @@ skipped.
   unknown flag, the package path is not a directory, `manifest.json` is
   missing or is not a JSON object with `algorithm`, `files`, `file_count`,
   `total_bytes`, `chain_tip`, `event_count` and `package`, or
-  `--trusted-root` cannot be read. Every failure after that is exit 1.
+  `--trusted-root`, `--signing-keys`, `--notary-keys` or `--tsa-root`
+  cannot be read or is inside the package. Every other failure is exit 1.
   Checks run in a fixed order and the first failure is reported: manifest
   paths (each must pass Go's `fs.ValidPath` and hold no `\` or `:`),
   non-regular files (symlinks are never followed), missing, unlisted,
   size- and hash-mismatched files, the chain, the manifest totals,
-  `raw_ref`, then the signature files.
+  `raw_ref`, then the signature files (`signature.bundle`,
+  `signature.json`, `notary-receipt.json`), then `--require-signature`
+  and `--require-notary-receipt`.
 - JSON keys match exactly, as RFC 8785 writes them: a key that differs
   only in case is an unknown key, and a duplicate key makes the file
   unreadable. `package` must match the writer's name rule
