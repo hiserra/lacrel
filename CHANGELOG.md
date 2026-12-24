@@ -7,6 +7,8 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+## [0.1.0a8] - 2026-12-23
+
 ### Added
 
 - `lacrel-verify` checks `signature.json` and `notary-receipt.json` offline:
@@ -206,6 +208,7 @@ First pre-release.
   pushed `v*` tag on `main` publishes it to TestPyPI, then to PyPI, through
   trusted publishing with PEP 740 attestations.
 
+[0.1.0a8]: https://github.com/hiserra/lacrel/compare/v0.1.0a7...v0.1.0a8
 [0.1.0a7]: https://github.com/hiserra/lacrel/compare/v0.1.0a6...v0.1.0a7
 [0.1.0a6]: https://github.com/hiserra/lacrel/compare/v0.1.0a5...v0.1.0a6
 [0.1.0a5]: https://github.com/hiserra/lacrel/compare/v0.1.0a4...v0.1.0a5

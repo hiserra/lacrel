@@ -1,3 +1,3 @@
 """lacrel: seal AI agent run records into a verifiable evidence package."""
 
-__version__ = "0.1.0a7"
+__version__ = "0.1.0a8"
