@@ -268,8 +268,9 @@ Verification and trust boundary for `"lineage"`:
       the empty context is inferred from its statement that standard
       verifiers (Tink, BoringSSL, OpenSSL) check these signatures with
       the public key alone. A signature from the first signer key
-      confirms it before `lacrel-verify` checks `signature.json`, and
-      becomes a test fixture.
+      confirms it and becomes the test fixture `verify/testdata/kms/`;
+      until then the ML-DSA check is tested only against Go's own ML-DSA
+      signer.
     - `EC_SIGN_P384_SHA384`: ECDSA P-384 over SHA-384, signature in
       ASN.1 DER, checked with `crypto/ecdsa`.
     - `public_key_pem` is a PEM `PUBLIC KEY` block (SubjectPublicKeyInfo),
