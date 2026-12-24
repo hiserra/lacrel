@@ -239,9 +239,9 @@ Verification and trust boundary for `"lineage"`:
     Times are RFC 3339. A key is valid at time `t` when
     `valid_from <= t`, `t < valid_until` and `t < revoked_at`, so a token
     stamped at or after `revoked_at` does not count. A list that
-    `lacrel-verify` cannot read (an unknown member, a repeated `kid`, an
-    unknown `algorithm`, or a `public_key_pem` that is not one key of that
-    algorithm) is exit 2.
+    `lacrel-verify` cannot read (an unknown member, a repeated `kid`, a
+    `kid` with characters that are not printable, an unknown `algorithm`,
+    or a `public_key_pem` that is not one key of that algorithm) is exit 2.
   - **`notary-receipt.json`, witness receipt:** the same
     `lacrel-signature-v1` envelope, issued by an independent witness
     (notary) service over this package's manifest digest and signed with
@@ -487,8 +487,9 @@ skipped.
   `github.com/sigstore/timestamp-authority/v2` for RFC 3161 tokens (a
   `sigstore-go` dependency already). Tests may also use
   `github.com/digitorus/timestamp`, the token library
-  `timestamp-authority/v2` is built on, to mint test tokens; it is not
-  imported by the binary. Nothing AGPL, BSL, or PolyForm.
+  `timestamp-authority/v2` is built on, to mint test tokens.
+  `lacrel-verify`'s own code does not import it; it reaches the binary
+  only through `timestamp-authority/v2`. Nothing AGPL, BSL, or PolyForm.
   Nothing else without a spec change.
 - TDD: every behavior lands test-first. Golden fixtures pin the package
   format; a change to them is a format change. The fixtures are shared:

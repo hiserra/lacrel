@@ -227,6 +227,9 @@ func TestLoadKeyListUnreadable(t *testing.T) {
 		"keys not a list":  raw(`{"keys":{}}`),
 		"no keys member":   raw(`{}`),
 		"null keys member": raw(`{"keys":null}`),
+		"kid with escape":  writeKeyList(t, with("kid", "p384\x1b[2J")),
+		"kid with newline": writeKeyList(t, with("kid", "p384\nOK forged: 0 files")),
+		"kid with bidi":    writeKeyList(t, with("kid", "p384\u202e")),
 	}
 	for name, path := range cases {
 		_, err := loadKeyList("--signing-keys", path, pkg)

@@ -13,6 +13,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // The signature algorithms a detached file may use (docs/spec.md,
@@ -62,6 +63,11 @@ func loadKeyList(flagName, path, pkgPath string) (*keyList, error) {
 	for i, k := range kl.keys {
 		if k == nil || k.Kid == "" {
 			return nil, unreadable(flagName, fmt.Sprintf("key %d has no kid", i+1))
+		}
+		// The kid is printed on the OK line, so it must not be able to
+		// move the cursor, start a new line or reorder text.
+		if strings.IndexFunc(k.Kid, func(r rune) bool { return !unicode.IsPrint(r) }) >= 0 {
+			return nil, unreadable(flagName, fmt.Sprintf("key %d: kid %q has characters that are not printable", i+1, k.Kid))
 		}
 		if _, dup := kl.byKid[k.Kid]; dup {
 			return nil, unreadable(flagName, fmt.Sprintf("kid %s is listed twice", k.Kid))
