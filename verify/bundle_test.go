@@ -83,7 +83,7 @@ func TestBundleNeedsIdentity(t *testing.T) {
 
 func TestRequireSignature(t *testing.T) {
 	code, _, errOut := runCLI("--require-signature", northGolden(t))
-	if code != 1 || !strings.Contains(errOut, "signature.bundle: missing (--require-signature)") {
+	if code != 1 || !strings.Contains(errOut, "--require-signature: no signature.bundle or signature.json") {
 		t.Errorf("exit %d, stderr %q", code, errOut)
 	}
 }
@@ -100,18 +100,7 @@ func TestBadTrustedRoot(t *testing.T) {
 	}
 }
 
-func TestPartTwoInputsFailClosed(t *testing.T) {
-	for _, name := range []string{"signature.json", "notary-receipt.json"} {
-		pkg := copyPackage(t, northGolden(t))
-		if err := os.WriteFile(filepath.Join(pkg, name), []byte("{}"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		code, _, errOut := runCLI(pkg)
-		if code != 1 || !strings.Contains(errOut, name+": not supported") {
-			t.Errorf("%s: exit %d, stderr %q", name, code, errOut)
-		}
-	}
-
+func TestWitnessRequiredFailsClosed(t *testing.T) {
 	pkg := copyPackage(t, northGolden(t))
 	path := filepath.Join(pkg, "manifest.json")
 	data, err := os.ReadFile(path)

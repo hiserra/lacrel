@@ -232,7 +232,16 @@ Verification and trust boundary for `"lineage"`:
     signer. The signer publishes its public keys as a key list (`kid`,
     `algorithm`, `public_key_pem`, `valid_from`, `valid_until`,
     `revoked_at`, retired keys kept), for example at a `/.well-known/`
-    path, and gives that list to the auditor.
+    path, and gives that list to the auditor. The key list is a JSON
+    object, `{"keys": [...]}`, one object per key with exactly these
+    members: `kid`, `algorithm`, `public_key_pem`, `valid_from` (required),
+    `valid_until` and `revoked_at` (each `null` or absent when not set).
+    Times are RFC 3339. A key is valid at time `t` when
+    `valid_from <= t`, `t < valid_until` and `t < revoked_at`, so a token
+    stamped at or after `revoked_at` does not count. A list that
+    `lacrel-verify` cannot read (an unknown member, a repeated `kid`, a
+    `kid` with characters that are not printable, an unknown `algorithm`,
+    or a `public_key_pem` that is not one key of that algorithm) is exit 2.
   - **`notary-receipt.json`, witness receipt:** the same
     `lacrel-signature-v1` envelope, issued by an independent witness
     (notary) service over this package's manifest digest and signed with
@@ -259,8 +268,9 @@ Verification and trust boundary for `"lineage"`:
       the empty context is inferred from its statement that standard
       verifiers (Tink, BoringSSL, OpenSSL) check these signatures with
       the public key alone. A signature from the first signer key
-      confirms it before `lacrel-verify` checks `signature.json`, and
-      becomes a test fixture.
+      confirms it and becomes the test fixture `verify/testdata/kms/`;
+      until then the ML-DSA check is tested only against Go's own ML-DSA
+      signer.
     - `EC_SIGN_P384_SHA384`: ECDSA P-384 over SHA-384, signature in
       ASN.1 DER, checked with `crypto/ecdsa`.
     - `public_key_pem` is a PEM `PUBLIC KEY` block (SubjectPublicKeyInfo),
@@ -406,7 +416,10 @@ skipped.
   signer's key list as `--signing-keys <file>` and the witness's as
   `--notary-keys <file>` (fetched ahead of time; a `signature.json` is
   checked only against `--signing-keys`, a receipt only against
-  `--notary-keys`), and `--tsa-root <tsa-ca-chain.pem>`. When the
+  `--notary-keys`), and `--tsa-root <tsa-ca-chain.pem>` (PEM
+  certificates: the self-signed ones are roots, the rest intermediates;
+  the token must carry the TSA's own certificate, and its imprint must
+  use SHA-256). When the
   witness also issues `signature.json` from the same key list, pass that
   one file to both options. Never pass the package author's own key list
   as `--notary-keys`: a receipt shows independent witnessing only when
@@ -437,12 +450,15 @@ skipped.
   unknown flag, the package path is not a directory, `manifest.json` is
   missing or is not a JSON object with `algorithm`, `files`, `file_count`,
   `total_bytes`, `chain_tip`, `event_count` and `package`, or
-  `--trusted-root` cannot be read. Every failure after that is exit 1.
+  `--trusted-root`, `--signing-keys`, `--notary-keys` or `--tsa-root`
+  cannot be read or is inside the package. Every other failure is exit 1.
   Checks run in a fixed order and the first failure is reported: manifest
   paths (each must pass Go's `fs.ValidPath` and hold no `\` or `:`),
   non-regular files (symlinks are never followed), missing, unlisted,
   size- and hash-mismatched files, the chain, the manifest totals,
-  `raw_ref`, then the signature files.
+  `raw_ref`, then the signature files (`signature.bundle`,
+  `signature.json`, `notary-receipt.json`), then `--require-signature`
+  and `--require-notary-receipt`.
 - JSON keys match exactly, as RFC 8785 writes them: a key that differs
   only in case is an unknown key, and a duplicate key makes the file
   unreadable. `package` must match the writer's name rule
@@ -469,7 +485,11 @@ skipped.
   optional extra `lacrel[sigstore]`, `pytest` for tests. Go —
   `sigstore-go`, the standard library, and
   `github.com/sigstore/timestamp-authority/v2` for RFC 3161 tokens (a
-  `sigstore-go` dependency already). Nothing AGPL, BSL, or PolyForm.
+  `sigstore-go` dependency already). Tests may also use
+  `github.com/digitorus/timestamp`, the token library
+  `timestamp-authority/v2` is built on, to mint test tokens.
+  `lacrel-verify`'s own code does not import it; it reaches the binary
+  only through `timestamp-authority/v2`. Nothing AGPL, BSL, or PolyForm.
   Nothing else without a spec change.
 - TDD: every behavior lands test-first. Golden fixtures pin the package
   format; a change to them is a format change. The fixtures are shared:

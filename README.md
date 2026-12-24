@@ -130,20 +130,36 @@ sigstore verify identity --bundle SHA256SUMS.sigstore.json SHA256SUMS \
 sha256sum -c --ignore-missing SHA256SUMS
 
 lacrel-verify <package>
-lacrel-verify <package> --identity ID --issuer URL   # also check signature.bundle
+lacrel-verify <package> --identity ID --issuer URL                 # also check signature.bundle
+lacrel-verify <package> --signing-keys KEYS.json --tsa-root TSA.pem   # also check signature.json
+lacrel-verify <package> --notary-keys KEYS.json --tsa-root TSA.pem    # also check notary-receipt.json
 ```
 
 It checks every file hash in `manifest.json`, that nothing was added, the
 hash chain, the manifest totals, that every event's `raw_ref` is in the
-package, and `signature.bundle` (offline, against the Sigstore public-good
-root built into the binary, or `--trusted-root FILE`). `--require-signature`
-fails a package without `signature.bundle`.
+package, and each signature file that is present, all offline:
+
+- `signature.bundle` against the Sigstore public-good root built into the
+  binary, or `--trusted-root FILE`.
+- `signature.json` against the signer's published key list
+  (`--signing-keys`), and `notary-receipt.json` against the witness's key
+  list (`--notary-keys`). Both need `--tsa-root`, the certificate chain of
+  the time-stamp authority that dated the file. Every signature must verify
+  with a key that was valid at that time, and a key type the list had a
+  valid key for cannot be left out. Get the key lists and the TSA chain
+  from the signer and the witness ahead of time, never from the package.
+
+A signature file that is present is checked or the run fails: it is never
+skipped. `--require-signature` fails a package with neither
+`signature.bundle` nor `signature.json`, and `--require-notary-receipt` one
+without `notary-receipt.json`, because deleting a detached file leaves the
+rest of the package valid.
 
 Exit codes: `0` clean, `1` a check failed, `2` the package or an input could
 not be read. A failure prints one line naming the file and the check, for
 example `FAIL chain.jsonl: entry 2 does not match events.jsonl`. A package
-with `signature.json`, `notary-receipt.json` or `"witness_required": true`
-fails (exit 1) until `lacrel-verify` can check those.
+with `"witness_required": true` fails (exit 1) until `lacrel-verify` can
+check witness receipts.
 
 To build it yourself: `cd verify && CGO_ENABLED=0 go build -o lacrel-verify .`
 (Go 1.27.5 or later).

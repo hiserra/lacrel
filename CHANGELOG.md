@@ -7,6 +7,20 @@ package (the golden fixtures) is a format change.
 
 ## [Unreleased]
 
+### Added
+
+- `lacrel-verify` checks `signature.json` and `notary-receipt.json` offline:
+  the RFC 3161 token against `--tsa-root`, every `EC_SIGN_P384_SHA384` and
+  `PQ_SIGN_ML_DSA_87` signature against the key list from `--signing-keys`
+  or `--notary-keys` at the token's time, that no algorithm with a valid key
+  was left out, and the payload's `purpose`, `manifest_sha256` and
+  `package`. `--require-notary-receipt` fails a package without a receipt,
+  and `--require-signature` now also accepts `signature.json`.
+  `docs/spec.md` defines the key list file (`{"keys": [...]}`).
+- The ML-DSA-87 check is not yet confirmed against a real Google Cloud KMS
+  signature: `verify/testdata/kms/` holds that test, which skips until the
+  first signer key exists. It is tested against Go's own ML-DSA signer.
+
 ## [0.1.0a7] - 2026-12-23
 
 ### Added
